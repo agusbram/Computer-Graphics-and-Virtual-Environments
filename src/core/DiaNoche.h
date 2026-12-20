@@ -12,8 +12,8 @@
 // Este módulo es el RELOJ del ciclo y las cuentas que salen de la hora. Se
 // hace en 4 pasos (ver Practico09-Decisiones.md):
 //   1. el sol que se mueve: reloj, recorrido, color y apagado    ✔
-//   2. la noche: cielo, niebla y ambiente más oscuros, y la luna ✔ <- el último agregado
-//   3. el tinte del cielo en el crepúsculo;
+//   2. la noche: cielo, niebla y ambiente más oscuros, y la luna ✔
+//   3. el tinte del cielo en el crepúsculo                       ✔ <- el último agregado
 //   4. las estrellas.
 //
 // LA HORA ES UN ÁNGULO: cuánto giró el sol desde que salió.
@@ -58,6 +58,20 @@
 //         con UNA luz: la que esté arriba (luz_directa). El halo del cielo
 //         (fondo.fs), que dibuja un disco en la dirección de esa luz, dibuja la
 //         luna sin cambios.
+//
+// Las del paso 3 (el CREPÚSCULO):
+//   29. Un DEGRADÉ DEL CREPÚSCULO (naranja rosado en el horizonte, azul oscuro
+//       arriba; lo arma el Skybox, como el degradé del P08) y el cielo se
+//       MEZCLA hacia él con el sol cerca del horizonte. La niebla toma el
+//       horizonte de esa mezcla: no queda franja.
+//   32. El tinte rodea TODO el horizonte por igual (no depende de hacia dónde
+//       se mire). El lado del sol ya sale más naranja por la bruma del halo.
+//   33. La mezcla llega como mucho al 80 %: las nubes del cubemap se siguen
+//       viendo, teñidas.
+//   (34, la tecla A que lo apaga para comparar, está en main.)
+//   Este módulo da solo CUÁNTO se mezcla según la hora: peso_crepusculo().
+//   Los colores son del cielo (Skybox) y la mezcla la hacen fondo.fs (el
+//   cielo) y main (la niebla).
 // -----------------------------------------------------------------------------
 
 #pragma once
@@ -134,6 +148,12 @@ public:
     // niebla y a la luz ambiente. Ver la función libre brillo_cielo().
     glm::vec3 brillo_cielo() const;
 
+    // --- El crepúsculo (paso 3, decisiones 29 y 33) ----------------------------
+    // Cuánto se mezcla el cielo (y la niebla) hacia el degradé del crepúsculo,
+    // en [0; 0,8]: 0 de día y de noche, 0,8 entre la puesta y el sol a -4°.
+    // Ver la función libre peso_crepusculo().
+    float     peso_crepusculo() const;
+
 private:
     glm::vec3 eje_;              // eje de giro: horizontal, perpendicular al plano del recorrido
     glm::vec3 salida_;           // hacia el sol a las 6:00: en el horizonte, del lado opuesto al pintado
@@ -170,6 +190,16 @@ glm::vec3 brillo_cielo(float elevacion_sol_grados);
 // Cuánto de la luna está encendida: 0 mientras el sol está a -1° o más arriba
 // (todavía ilumina el sol); sube suave hasta 1 con el sol a -3°.
 float encendido_luna(float elevacion_sol_grados);
+
+// --- Función libre: el crepúsculo (paso 3, decisiones 29 y 33) ---------------
+// También recibe la elevación del SOL.
+
+// PESO DEL CREPÚSCULO: cuánto se mezcla el cielo hacia el degradé naranja
+// rosado. 0 con el sol a 10° o más arriba; sube hasta 0,8 en la puesta (0°);
+// se queda en 0,8 hasta -4° (el resplandor de después de la puesta); baja a 0
+// en -12° (noche cerrada, la misma elevación en la que el cielo llega a su
+// mínimo). Vale lo mismo al amanecer: solo depende de la elevación.
+float peso_crepusculo(float elevacion_sol_grados);
 
 // La hora de un reloj de 24 h como texto "hh:mm" ("16:00").
 std::string hora_texto(float hora);

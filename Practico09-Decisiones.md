@@ -29,7 +29,7 @@ Mejorar la apariencia de la escena con **iluminación** y **niebla**:
 | 4 | Niebla exponencial (también en el avión y el cielo) | ✔ hecha (25-nov) |
 | 5 | Corrección gamma (y reajuste de la luz y la niebla) | ✔ hecha (25-nov) |
 | Opcional 1 | Halo del sol (y la bruma que se aclara hacia el sol) | ✔ hecho (26-nov) |
-| Opcional 2 | Ciclo día/noche, en 4 pasos. Paso 1: el sol que se mueve (reloj, recorrido, color y apagado). Paso 2: la noche (cielo, niebla y ambiente más oscuros, y la luna) | ✔ paso 1 (26-nov) y paso 2 (27-nov); siguen el crepúsculo y las estrellas |
+| Opcional 2 | Ciclo día/noche, en 4 pasos. Paso 1: el sol que se mueve (reloj, recorrido, color y apagado). Paso 2: la noche (cielo, niebla y ambiente más oscuros, y la luna). Paso 3: el tinte del crepúsculo | ✔ paso 1 (26-nov), paso 2 (27-nov) y paso 3 (20-dic); siguen las estrellas |
 | Opcional 3 | Curvatura de la Tierra | sigue |
 
 La **presentación de avance** es el viernes 27 de noviembre. El objetivo es llegar con las Partes 1 a 5.
@@ -98,9 +98,19 @@ Se eligieron todas las recomendadas. Se implementa en 4 pasos, probando cada uno
 | 26 | ¿Por dónde pasa el sol? | **Eje horizontal** (lo que dice la guía), orientado para que el recorrido pase por el **sol pintado**: sale a las 6:00 del lado opuesto, pasa por el cenit a las 12:00 y se pone a las 18:00 del lado del pintado, que queda como "el sol de las 16:00" (29,8°). | A las 16:00 la luz y el sol pintado coinciden, como pide la Parte 2. Al poner en marcha el reloj, el atardecer llega en ~10 s, del lado donde el cubemap tiene el sol. Se descartaron el pintado como sol de la mañana, el eje inclinado de Córdoba (31° S) y un este-oeste cualquiera (el halo no coincidiría nunca con el pintado). |
 | 27 | ¿Cómo cambian el color y la intensidad del sol? | **Con la misma ley que la niebla:** la luz que cruza el aire se atenúa como `e^(−τ·camino)`, con un τ por canal (dispersión de Rayleigh: más en el azul) y el camino por una capa de aire de 8 km sobre la Tierra esférica. Debajo del horizonte se **apaga**, suave mientras el disco se hunde (de +1° a −1°). | Salen solos el amarillo, el naranja, el rojo y la caída de intensidad, sin elegir colores a ojo. Consecuencia aceptada: a la hora del sol pintado el sol ya es apenas amarillo (al azul le falta un 20 %). Para que el disco del halo también se vea naranja, ahora se pinta con el **tono** del sol. Se descartaron una tabla de colores a mano y un solo `mix` de blanco a naranja. |
 | 28 | ¿Qué tan oscura es la noche? | Un **factor del cielo** según la elevación del sol (1 arriba de 6°, ~0,75 en la puesta, el mínimo desde −12°) que multiplica al cielo, a la niebla y a la luz ambiente. Mínimo ~4 %, azulado, **más una luna llena** del lado opuesto al sol: la misma luz direccional, débil (~8 % del sol) y azulada. | De noche se ve el relieve, no hay que tocar los shaders y el halo dibuja la luna solo. Se descartaron la noche sin luna (casi negra) y la noche negra. *(Paso 2, hecho el 27-nov. Al implementarlo: la luna se enciende recién cuando el sol terminó de apagarse, entre −1° y −3°, así la única luz cambia de dirección con las dos en 0. Del lado de los shaders cambió una sola línea, en `fondo.fs`: el cielo por el brillo.)* |
-| 29 | ¿Se tiñe el cielo al amanecer y al atardecer? | Además del halo y la bruma (que ya siguen al color del sol), un **degradé del crepúsculo**, armado como el del P08: naranja rosado en el horizonte y azul oscuro arriba. El cielo se mezcla hacia él con el sol cerca del horizonte, y la niebla toma el color del horizonte de esa mezcla (sin franja). | Es el "degradé para teñir el atardecer" de la decisión 14. *(Paso 3.)* |
+| 29 | ¿Se tiñe el cielo al amanecer y al atardecer? | Además del halo y la bruma (que ya siguen al color del sol), un **degradé del crepúsculo**, armado como el del P08: naranja rosado en el horizonte y azul oscuro arriba. El cielo se mezcla hacia él con el sol cerca del horizonte, y la niebla toma el color del horizonte de esa mezcla (sin franja). | Es el "degradé para teñir el atardecer" de la decisión 14. *(Paso 3, hecho el 20-dic, con las decisiones 32 a 34. Al implementarlo: el peso de la mezcla va de 0 (sol a 10°) a su máximo entre 0° y −4°, y vuelve a 0 a −12°.)* |
 | 30 | ¿Estrellas? | **Procedurales en `fondo.fs`:** puntos de 1–2 px en una grilla de direcciones (una función *hash*), que aparecen al oscurecer, se funden con la niebla del horizonte y giran con el mismo eje que el sol. Sobre el cubemap, solo donde el cielo es azul. | Sin bajar ni convertir imágenes (un cubemap de estrellas de Poly Haven pedía convertir el HDRI y sacarle el paisaje). *(Paso 4.)* |
 | 31 | ¿Dónde va el código? | **Un módulo nuevo `DiaNoche`** (`src/core/DiaNoche.h/.cpp`): guarda la hora y la velocidad, y tiene funciones puras para la dirección y el color del sol. No depende de ningún otro módulo: `main` lo avanza en cada cuadro y copia el resultado a `luz`. | Es un "sistema" como los de `Arquitectura-Proyecto.md`, y las cuentas se prueban sin abrir una ventana (`tests/main_test_dia_noche.cpp`). Se descartó dejarlo en `main.cpp`, como el sol de la Parte 2. |
+
+### Decisiones del paso 3, el crepúsculo (20-dic)
+
+Son los puntos que la decisión 29 no fijaba. Se eligieron todas las recomendadas.
+
+| # | Pregunta | Decisión | Por qué |
+|---|---|---|---|
+| 32 | ¿El tinte rodea todo el horizonte o es más fuerte del lado del sol? | **Todo el horizonte por igual**: un solo color de horizonte, como dice la decisión 29. | La niebla sigue siendo **un solo color** calculado en la CPU, así que no hay franja por construcción. El lado del sol ya sale más naranja por la bruma del halo (decisión 23), que sigue al color del sol. Del lado opuesto queda rosado, que es lo que se ve en la realidad (el "cinturón de Venus"). Se descartó el tinte según la dirección: el color de la niebla tendría que pasar al shader común, como la bruma. |
+| 33 | ¿Hasta cuánto tapa el degradé del crepúsculo al cielo? | **80 %.** | Las nubes del cubemap se siguen viendo, teñidas: el cielo no "cambia de foto" en la puesta. Con el 100 %, en la puesta se vería solo el degradé liso, y las nubes desaparecerían y volverían a aparecer. |
+| 34 | ¿Tecla de verificación? | **`A`** (de "atardecer"): con / sin el tinte. | Como `Y` con el halo: muestra qué agrega. Sin el tinte, el atardecer es el del paso 2. |
 
 ---
 
@@ -1045,7 +1055,7 @@ Se hace en 4 pasos (decisiones 25 a 31), parando para probar cada uno:
 |---|---|---|---|
 | 1 | El sol que se mueve: reloj, recorrido, color y apagado | 25, 26, 27 y 31 | ✔ (26-nov) |
 | 2 | La noche: cielo, niebla y ambiente más oscuros, y la luna | 28 | ✔ (27-nov) |
-| 3 | El tinte del cielo en el crepúsculo | 29 | sigue |
+| 3 | El tinte del cielo en el crepúsculo | 29, 32, 33 y 34 | ✔ (20-dic) |
 | 4 | Las estrellas | 30 | sigue |
 
 Con los pasos 1 y 2 queda todo lo que pide la guía; el 3 y el 4 son los agregados de la decisión 14.
@@ -1282,7 +1292,7 @@ noche    : cielo, niebla y ambiente al 100 % con el sol a 6 grados o mas, al 4 %
 
 - **El sol pintado al anochecer.** Es una zona blanca saturada de la foto: a las 18:00 (cielo al 75 %) todavía se ve como una mancha clara, aunque el sol ya se puso. De noche queda como un grupo de nubes más claras. Es el mismo límite del halo: el cubemap es una foto de día.
 
-**Lo que falta (pasos 3 y 4):** al anochecer el cielo solo se **oscurece**: no se tiñe de naranja y rosado (paso 3). Y de noche todavía no hay estrellas (paso 4).
+**Lo que faltaba (pasos 3 y 4):** al anochecer el cielo solo se **oscurecía**: no se teñía de naranja y rosado (lo agrega el paso 3, más abajo). Y de noche todavía no hay estrellas (paso 4).
 
 ---
 
@@ -1309,8 +1319,163 @@ g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_n
 
 ---
 
+## Opcional 2, paso 3 — El crepúsculo (decisiones 29, 32, 33 y 34)
+
+### Resumen de lo que se agregó (paso 3)
+
+| Pieza | Qué cambió |
+|---|---|
+| `src/core/DiaNoche.h/.cpp` | **Cuánto** se tiñe el cielo según la elevación del sol: la función libre `peso_crepusculo(e)` y el método `peso_crepusculo()`. Solo el peso: los colores son del cielo (`Skybox`). |
+| `Skybox.h/.cpp` | Un **segundo degradé 1D**, el del crepúsculo (`crepusculo_`, unidad de textura 3), armado con la misma función que el del P08 (`armar_degrade`, que salió de `init()`). Colores `kHorizonteCrepusculo` y `kCenitCrepusculo`; `color_horizonte_crepusculo()` para la niebla. |
+| `Iluminacion.h/.cpp` | Campo nuevo `crepusculo` (uniform `uCrepusculo`), como `brillo_cielo`. |
+| `iluminacion.glsl` | Declara `uCrepusculo` (solo lo usa el fondo). |
+| `fondo.fs` | Lee el degradé del crepúsculo con la misma `s` y mezcla el cielo hacia él: `cielo = mix(cielo, a_lineal(crep), uCrepusculo)`, en lineal, **antes** del brillo del cielo. |
+| `main.cpp` | En cada cuadro: el peso (0 con la tecla `A` apagada) va a `luz.crepusculo` y la **niebla** se mezcla con el mismo peso hacia el horizonte del crepúsculo. Tecla **`A`**. La consola informa el crepúsculo al arrancar y en cada `O`/`P` (`crepusculo al 80 %`). |
+| `tests/main_test_dia_noche.cpp` | 6 verificaciones nuevas (55 en total): el peso de día, de noche, en la puesta, a mitad de camino, sin saltos y al amanecer. |
+
+### El degradé del crepúsculo (decisión 29)
+
+Se arma **igual que el degradé del P08** (tecla `K`): 64 texels del horizonte al cenit, con la mezcla en `sqrt(s)` (casi todo el cambio de color pasa cerca del horizonte). Solo cambian los dos colores, en sRGB y elegidos a ojo:
+
+| | Color (sRGB) | Por qué |
+|---|---|---|
+| Horizonte | **naranja rosado** (0,98; 0,60; 0,42) | la franja baja del cielo después de la puesta: más rojo que verde y más verde que azul (naranja), con bastante azul (rosado) |
+| Cenit | **azul oscuro** (0,16; 0,22; 0,42) | el cielo de arriba al atardecer: la luz que llega ahí perdió casi todo el rojo |
+
+En el medio, la mezcla pasa por un **violeta grisáceo**: es el "violeta del crepúsculo" que se ve entre las dos zonas.
+
+**Por qué una textura y no una cuenta en el shader.** Es lo que dice la decisión 29 ("armado como el del P08"), y reusa todo: la función que arma el degradé, `load_1d`, la `s` del shader. El horizonte queda escrito en un solo lugar (el `Skybox`), que es también de donde `main` lo toma para la niebla.
+
+### Cuánto y cuándo: el peso
+
+`fondo.fs` mezcla el cielo hacia el degradé con un **peso** que depende de la elevación del sol, como el brillo del cielo del paso 2:
+
+```
+peso = 0,8 · smoothstep(10°, 0°, e) · smoothstep(−12°, −4°, e)
+```
+
+Son dos curvas en S que se multiplican: una **sube** de 10° a 0°, la otra **baja** de −4° a −12°. El producto llega al máximo solo donde las dos valen 1, entre 0° y −4°.
+
+| Sol | Hora (de tarde) | Peso | Qué pasa |
+|---|---|---|---|
+| 10° o más | hasta las 17:20 | 0 | de día: sin tinte |
+| 5° | 17:40 | 0,4 | la "hora dorada": la luz del sol ya llega anaranjada |
+| 0° a −4° | 18:00 a 18:16 | **0,8** | lo más colorido: el sol ya no se ve, pero ilumina desde abajo el aire alto |
+| −8° | 18:32 | 0,4 | la "hora azul": el tinte se apaga junto con el cielo |
+| −12° o menos | desde las 18:48 | 0 | noche cerrada (el mismo límite del brillo del cielo) |
+
+- **El máximo es 0,8 (decisión 33):** con 1, en la puesta el degradé liso taparía del todo al cubemap y las nubes desaparecerían un rato.
+- **Al amanecer es lo mismo:** el peso solo depende de la elevación. A las 6:12 (sol a 3°) vale lo mismo que a las 17:48.
+- **Cuenta pura:** va en `DiaNoche` (función libre + método, como `brillo_cielo`) y se prueba sin ventana.
+
+### En qué orden se aplica
+
+En `fondo.fs`, para cada píxel del cielo:
+
+```
+cielo = a_lineal(cubemap o degradé)                // la foto del cielo de día, en lineal
+cielo = mix(cielo, a_lineal(crepúsculo), peso)     // paso 3: el tinte
+cielo *= uBrilloCielo                              // paso 2: se oscurece con la hora
+cielo = con_halo_sol(cielo, d)                     // el disco y el resplandor del sol (o la luna)
+cielo = mix(cielo, color_niebla(d), f_cielo)       // Parte 4: se funde con la niebla en el horizonte
+```
+
+- **El tinte antes del brillo:** a medida que anochece, el naranja se oscurece junto con el resto del cielo. No hace falta otra curva para apagarlo.
+- **En lineal**, como todo lo que mezcla luz desde la Parte 5. Con la gamma apagada (`C`), `a_lineal` no hace nada y la mezcla es en sRGB, tanto en el cielo como en la niebla: siguen coincidiendo.
+
+### La niebla, con el mismo peso (sin franja)
+
+El cielo del horizonte se funde con el color de la niebla (Parte 4), y el suelo lejano llega a ese mismo color. Si el cielo se tiñera y la niebla no, aparecería una **franja**: el cielo naranja arriba y el suelo lejano gris azulado abajo. Por eso `main` mezcla la niebla, en la CPU y una vez por cuadro, con **el mismo peso** y **hacia el horizonte del mismo degradé**:
+
+```
+niebla = mix(a_lineal(horizonte del cielo), a_lineal(horizonte del crepúsculo), peso) · brillo
+```
+
+- Es el mismo camino que el brillo del cielo del paso 2: el cielo se mezcla en `fondo.fs` y la niebla en `main`, con el **mismo valor**.
+- Como el tinte es **el mismo hacia todos lados** (decisión 32), la niebla sigue siendo un solo color: no hubo que tocar el código común. Hacia el sol, la bruma del halo (decisión 23) la aclara con el color del sol, que en la puesta ya es naranja: ese lado sale más cálido sin hacer nada.
+- **Con la niebla gris (`J`)** no se mezcla: es la verificación de la franja y tiene que seguir siendo gris.
+- **La luz ambiente no se tiñe.** Solo se oscurece con el brillo del cielo (paso 2). La decisión 29 habla del cielo y de la niebla; el terreno ya toma el color del atardecer por la luz del sol (anaranjada) y por la niebla.
+
+### La tecla A (decisión 34)
+
+Prende y apaga el tinte (arranca prendido). Apagado, el peso es 0 en el cielo y en la niebla: el atardecer es exactamente el del paso 2 (`mix(a, b, 0) = a`). La consola dice igual cuánto **sería** el peso a esa hora.
+
+### Verificación
+
+**1. Con y sin el tinte**, a las 18:00, mirando hacia el lado del sol pintado (cubemap):
+
+![El crepúsculo, con y sin la tecla A](docs-p09/img/26-crepusculo-con-sin.jpg)
+
+- **Sin** (`A`): el cielo del paso 2, apenas más oscuro que de día.
+- **Con:** el horizonte naranja rosado y el cielo más arriba violeta grisáceo; las **nubes se siguen viendo** (decisión 33). El terreno lejano toma el mismo color que el horizonte.
+- **El horizonte (la niebla), medido:** con el tinte, (212, 145, 124). La cuenta da (209, 144, 124): `mix(horizonte, naranja rosado, 0,8)` por el brillo (0,74), en lineal. La diferencia es la bruma hacia el sol. Sin el tinte, (175, 182, 200), como en el paso 2 (177, 184, 200). En los dos casos el cielo del horizonte y el suelo lejano valen lo mismo: **no aparece franja**.
+
+**2. El atardecer de a 20 minutos** (`P`):
+
+![El crepúsculo de 17:40 a 18:40](docs-p09/img/27-crepusculo-secuencia.jpg)
+
+- **17:40** (sol a 4,8°, peso 0,42): el cielo empieza a rosarse; el disco del sol, naranja, sobre el horizonte.
+- **18:00** (−0,2°, peso 0,8): lo más colorido.
+- **18:20** (−5,2°, peso 0,75): el mismo tinte, más oscuro (el cielo ya está al 35 %).
+- **18:40** (−10,2°, peso 0,10): casi sin tinte; la noche azul del paso 2.
+
+**3. El degradé y el cenit:**
+
+![El crepúsculo hacia el otro lado y hacia arriba](docs-p09/img/28-crepusculo-degrade.jpg)
+
+- **Del lado opuesto al sol** el horizonte es el mismo rosado (decisión 32): (209, 144, 124), justo la cuenta. Del lado del sol, (212, 145, 124): apenas más rojo por la bruma, que a las 18:00 casi no suma porque el sol ya casi no alumbra (con el sol más alto, a las 17:40, la diferencia es mayor).
+- **Sobre el degradé** (`K`) se ve el degradé del crepúsculo casi solo: rosado abajo, violeta en el medio y azul arriba.
+- **Mirando hacia arriba** (cenit), el azul oscuro: (42, 63, 115) sobre el degradé. Con el cubemap, las nubes de arriba quedan gris violáceas.
+
+**4. Además:**
+- `tests/main_test_dia_noche.cpp`: **55 de 55** (6 nuevas). Los otros tres tests siguen pasando y `make clean && make` compila sin advertencias.
+- El informe de los uniforms: el terreno y el avión no usan `uCrepusculo` (está previsto: solo lo usa el fondo).
+- La consola:
+
+```
+[luz]    terreno: usa 9 de 12 uniforms de la escena (no usa: uBlinnPhong, uBrilloCielo, uCrepusculo)
+[luz]    aeronave: usa 9 de 12 uniforms de la escena (no usa: uModoSuelo, uBrilloCielo, uCrepusculo)
+[luz]    fondo: usa 10 de 12 uniforms de la escena (no usa: uOjo, uBlinnPhong)
+crepusc. : el cielo se mezcla hacia un degrade naranja rosado (horizonte (0.98, 0.6, 0.42)) -> azul oscuro con el sol entre 10 y -12 grados (80 % de 0 a -4 grados); la niebla, hacia su horizonte; A lo apaga
+[O/P] 17:20, sol a 9.8 grados
+[O/P] 17:40, sol a 4.8 grados; cielo al 99 %; crepusculo al 42 %
+[O/P] 18:00, sol a -0.2 grados (el disco cruza el horizonte: el sol se apaga o se enciende); cielo al 74 %; crepusculo al 80 %
+[A] crepusculo: SIN tinte (como el paso 2: el cielo solo se oscurece); 18:00, sol a -0.2 grados (...); cielo al 74 %; crepusculo al 80 %
+[O/P] 18:20, sol a -5.2 grados (de noche: ilumina la luna, a 5.2 grados); cielo al 35 %; crepusculo al 75 %
+[O/P] 18:40, sol a -10.2 grados (de noche: ilumina la luna, a 10.2 grados); cielo al 7 %; crepusculo al 10 %
+```
+
+### Lo que no se puede arreglar sin editar el cubemap
+
+- **Las nubes no se iluminan desde abajo.** En un atardecer real, la base de las nubes se ve naranja brillante porque el sol las ilumina desde abajo. Acá las nubes del cubemap son una foto de día: solo se **tiñen** con la mezcla, no cambia de dónde reciben la luz.
+
+---
+
+## Cómo probarlo (día/noche, paso 3)
+
+```bash
+make clean && make && ./bin/ogl-app
+```
+
+(`make clean` hace falta porque cambiaron `.h` que incluyen varios archivos: `Iluminacion.h`, `Skybox.h` y `DiaNoche.h`.)
+
+1. **Al arrancar,** la consola muestra la línea `crepusc. : ...`. A las 16:00 la escena es la de siempre (el peso es 0).
+2. **El atardecer:** pausar (`ESPACIO`) y girar la cámara (botón izquierdo) hasta ver el horizonte del lado del sol pintado. Apretar **P** de a una: a las 17:40 el cielo empieza a rosarse; a las 18:00 el horizonte es naranja rosado, el cielo de arriba violeta y las nubes se siguen viendo. La consola dice `crepusculo al 80 %`.
+3. **La tecla A,** a las 18:00: el cielo vuelve al del paso 2 (gris azulado) y otra vez **A**, al naranja. En los dos casos, sin franja entre el suelo lejano y el cielo.
+4. **Seguir con P:** a las 18:20 el tinte sigue pero más oscuro; a las 18:40 casi no queda; a las 19:00, la noche azul.
+5. **Para arriba y para el otro lado:** a las 18:00, arrastrar hacia abajo para mirar el cenit (azul oscuro) y girar 180°: el horizonte opuesto también es rosado.
+6. **El degradé:** con **K**, el mismo atardecer sobre el degradé: rosado → violeta → azul.
+7. **Un día entero:** **H** (16:00), sacar la pausa y **D** dos veces (reloj rápido). El crepúsculo aparece al atardecer y otra vez al amanecer, del otro lado.
+8. **La niebla gris (`J`)** a las 18:00: aparece la franja (el cielo naranja, la niebla gris), como en la Parte 4.
+9. **El test:**
+
+```bash
+g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
+```
+
+---
+
 ## Lo que sigue
 
-1. **Día/noche, paso 3 — el crepúsculo** (decisión 29): el degradé naranja rosado del horizonte.
-2. **Paso 4 — las estrellas** (decisión 30).
-3. **Curvatura de la Tierra:** el horizonte que baja al subir.
+1. **Día/noche, paso 4 — las estrellas** (decisión 30).
+2. **Curvatura de la Tierra:** el horizonte que baja al subir.

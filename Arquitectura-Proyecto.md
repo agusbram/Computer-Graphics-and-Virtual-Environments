@@ -71,7 +71,7 @@ un `main.cpp` gigante.
 | `FDM` | sistemas | física de vuelo | — |
 | `InputHandler` | sistemas | teclado / joystick | — |
 | `CameraSystem` | sistemas | 3 vistas, matrices | — |
-| `DiaNoche` (P09) | sistemas | reloj del día: la hora, la dirección y el color del sol; de noche, la luna y el brillo del cielo | dibujar, OpenGL |
+| `DiaNoche` (P09) | sistemas | reloj del día: la hora, la dirección y el color del sol; de noche, la luna y el brillo del cielo; el peso del crepúsculo | dibujar, OpenGL |
 | `HUD` | sistemas | instrumentos, overlay 2D | — |
 | `GameLogic` | sistemas | checkpoints, maniobras | — |
 
@@ -146,9 +146,10 @@ La arquitectura es el **destino**; el código actual ya da pasos hacia ella:
   terreno iluminado (Phong) ✔, avión iluminado (material en el `RenderItem`,
   matriz normal calculada al dibujar) ✔, niebla exponencial (terreno, avión y
   cielo) ✔, corrección gamma en el código común ✔, opcional halo del sol ✔,
-  opcional día/noche: pasos 1 ✔ y 2 ✔ (el sistema `DiaNoche`, sin
-  dependencias: solo glm; la noche y la luna); siguen los pasos 3 y 4 y la
-  curvatura.
+  opcional día/noche: pasos 1 ✔, 2 ✔ y 3 ✔ (el sistema `DiaNoche`, sin
+  dependencias: solo glm; la noche y la luna; el crepúsculo: `DiaNoche` da
+  solo el peso y los colores son del `Skybox`, dueño de sus degradés); siguen
+  el paso 4 y la curvatura.
   Ver `Practico09-Decisiones.md`.
 - **HUD**: el módulo `HUD`.
 - **Circuito / maniobras**: `CircuitState` + `GameLogic`.

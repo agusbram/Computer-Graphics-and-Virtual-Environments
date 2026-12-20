@@ -78,6 +78,28 @@ const glm::vec3 kLunaLlena(0.065f, 0.075f, 0.095f);
 constexpr float kLunaEmpieza = -1.0f;
 constexpr float kLunaEntera  = -3.0f;
 
+// --- Decisiones 29 y 33: el crepúsculo (paso 3) -------------------------------
+// CUÁNDO se tiñe el cielo, según la elevación del SOL (grados). El peso sube,
+// se queda arriba un rato y baja, con dos curvas en S (smoothstep):
+//   +10° -> 0°  : SUBE. Es la "hora dorada": la luz del sol ya cruza mucho aire
+//                 y llega anaranjada (a 10° la transmitancia es (0,74 0,57
+//                 0,32)), y el cielo bajo empieza a tomar ese color.
+//    0° -> -4°  : PLENO. Lo más colorido del crepúsculo es JUSTO DESPUÉS de la
+//                 puesta: el sol ya no se ve, pero todavía ilumina desde abajo
+//                 el aire alto, y eso es lo que se ve naranja y rosado.
+//   -4° -> -12° : BAJA, hasta la noche cerrada (kCieloNoche: la misma
+//                 elevación en la que brillo_cielo llega a su mínimo). En ese
+//                 tramo, además, el brillo del cielo ya oscureció casi todo:
+//                 el tinte se apaga junto con el cielo (es la "hora azul").
+constexpr float kCrepEmpieza    = 10.0f;    // grados: arriba de esto, sin tinte
+constexpr float kCrepPleno      = 0.0f;     // grados: desde la puesta, el tinte entero...
+constexpr float kCrepPlenoHasta = -4.0f;    // grados: ...hasta acá
+
+// CUÁNTO tapa el degradé del crepúsculo, como máximo (decisión 33): 80 %. Con
+// el 100 %, en la puesta el degradé (liso) taparía del todo al cubemap y sus
+// nubes desaparecerían un rato; con el 80 % se siguen viendo, teñidas.
+constexpr float kCrepMaximo = 0.8f;
+
 } // namespace
 
 // =============================================================================
@@ -145,6 +167,24 @@ float encendido_luna(float elevacion_sol_grados)
     // smoothstep(a, b, x) con a > b también vale: da 0 en x = a y 1 en x = b.
     // Acá: 0 con el sol a -1° (y más arriba), 1 con el sol a -3° (y más abajo).
     return glm::smoothstep(kLunaEmpieza, kLunaEntera, elevacion_sol_grados);
+}
+
+// =============================================================================
+// El crepúsculo (paso 3, decisiones 29 y 33)
+// =============================================================================
+
+float peso_crepusculo(float elevacion_sol_grados)
+{
+    // Dos curvas en S que se multiplican:
+    //   sube: 0 con el sol a 10°, 1 en la puesta (0°) y más abajo.
+    //         (smoothstep con los bordes al revés, como en encendido_luna.)
+    //   baja: 1 con el sol a -4° y más arriba, 0 a -12° y más abajo.
+    // El producto vale 1 solo donde las dos valen 1 (entre 0° y -4°) y 0 si
+    // alguna vale 0 (de día o de noche). Ejemplos (con el máximo de 0,8):
+    //   10° -> 0     5° -> 0,4     0° a -4° -> 0,8     -8° -> 0,4     -12° -> 0
+    const float sube = glm::smoothstep(kCrepEmpieza, kCrepPleno, elevacion_sol_grados);
+    const float baja = glm::smoothstep(kCieloNoche, kCrepPlenoHasta, elevacion_sol_grados);
+    return kCrepMaximo * sube * baja;
 }
 
 std::string hora_texto(float hora)
@@ -344,4 +384,15 @@ glm::vec3 DiaNoche::brillo_cielo() const
     // pide la del espacio global: adentro de la clase, brillo_cielo a secas
     // sería este mismo método.
     return ::brillo_cielo(elevacion_sol());
+}
+
+// =============================================================================
+// El crepúsculo (paso 3)
+// =============================================================================
+
+float DiaNoche::peso_crepusculo() const
+{
+    // Igual que brillo_cielo(): la función libre con la elevación de ahora (el
+    // :: pide la función global y no este mismo método).
+    return ::peso_crepusculo(elevacion_sol());
 }

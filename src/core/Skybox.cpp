@@ -89,7 +89,42 @@ glm::vec3 cubemap_a_escena(const glm::vec3& g)
     return glm::vec3(g.x, -g.z, g.y);
 }
 
-}  
+// Arma un DEGRADÉ 1D del horizonte al cenit: una "imagen" de 64 x 1 píxeles
+// hecha a mano (la misma estructura que una cargada de archivo: RGBA, 4 bytes
+// por texel), lista para subir con Texture::load_1d. Los dos colores van en
+// sRGB [0, 1] (elegidos mirando la pantalla; fondo.fs los pasa a lineal).
+// Se usa dos veces en init(): el degradé del cielo de día (P08, tecla K) y el
+// del CREPÚSCULO (P09, día/noche paso 3). Hasta el paso 3 este código estaba
+// adentro de init(), porque había un solo degradé.
+// La mezcla usa sqrt(s): en un cielo real casi todo el cambio de color ocurre
+// cerca del horizonte (la curva sube rápido al principio). En el crepúsculo es
+// lo mismo: el naranja es una franja baja y enseguida el cielo es azul.
+ImageData armar_degrade(const glm::vec3& horizonte, const glm::vec3& cenit)
+{
+    ImageData degr;
+    degr.width = 64;
+    degr.height = 1;
+    degr.channels = 4;
+    degr.pixels.resize(64U * 4U);
+    for (int i = 0; i < 64; ++i) {
+        // s = posición del texel en [0, 1]: texel 0 -> 0 (horizonte),
+        // texel 63 -> 1 (cenit). Se divide por 63 (no 64) para llegar a 1.
+        const float s = static_cast<float>(i) / 63.0f;
+        // mix(a, b, t) = a*(1-t) + b*t: mezcla lineal entre los dos colores.
+        // Con t = sqrt(s) en vez de s, la mezcla avanza RÁPIDO al principio:
+        // a mitad de camino (s = 0.5) ya va el 71 % hacia el color del cenit.
+        const glm::vec3 c = glm::mix(horizonte, cenit, std::sqrt(s));
+        // De [0, 1] a un byte 0..255 (+0.5 = redondear al más cercano en vez
+        // de truncar). Alfa 255 (opaco; no se usa).
+        degr.pixels[static_cast<std::size_t>(i) * 4U + 0U] = static_cast<unsigned char>(c.r * 255.0f + 0.5f);
+        degr.pixels[static_cast<std::size_t>(i) * 4U + 1U] = static_cast<unsigned char>(c.g * 255.0f + 0.5f);
+        degr.pixels[static_cast<std::size_t>(i) * 4U + 2U] = static_cast<unsigned char>(c.b * 255.0f + 0.5f);
+        degr.pixels[static_cast<std::size_t>(i) * 4U + 3U] = 255U;
+    }
+    return degr;
+}
+
+}
 
 void Skybox::init(const ShaderSource& fuente, const std::array<const ImageData*, 6>& caras)
 {
@@ -199,42 +234,24 @@ void Skybox::init(const ShaderSource& fuente, const std::array<const ImageData*,
     }
 
     // --- Degradé 1D (opcional de la guía) ------------------------------------
-    // 64 texels RGBA del horizonte (s = 0) al cenit (s = 1), generados por
-    // código (no hay archivo).
+    // Del horizonte (s = 0) al cenit (s = 1), generado por código (no hay
+    // archivo; ver armar_degrade, arriba).
     //   - Horizonte: el MISMO color del horizonte del cubemap, así la niebla
     //     (que usa ese color) coincide en los dos modos de cielo.
     //   - Cenit: un azul de cielo DESPEJADO elegido a mano. El promedio de la
     //     cara de arriba del cubemap da un gris (ese cenit está cubierto de
     //     nubes) y el degradé quedaba "lavado"; un cielo sin nubes es más
     //     oscuro y saturado arriba.
-    //   - La mezcla usa sqrt(s): en un cielo real casi todo el cambio de color
-    //     ocurre cerca del horizonte (la curva sube rápido al principio).
-    const glm::vec3 kCenitDegrade(0.22f, 0.42f, 0.78f);
-    // Una "imagen" de 64 x 1 píxeles armada a mano (misma estructura que una
-    // cargada de archivo: RGBA, 4 bytes por texel), para subirla con load_1d.
-    ImageData degr;
-    degr.width = 64;
-    degr.height = 1;
-    degr.channels = 4;
-    degr.pixels.resize(64U * 4U);
-    for (int i = 0; i < 64; ++i) {
-        // s = posición del texel en [0, 1]: texel 0 -> 0 (horizonte),
-        // texel 63 -> 1 (cenit). Se divide por 63 (no 64) para llegar a 1.
-        const float s = static_cast<float>(i) / 63.0f;
-        // mix(a, b, t) = a*(1-t) + b*t: mezcla lineal entre los dos colores.
-        // Con t = sqrt(s) en vez de s, la mezcla avanza RÁPIDO al principio:
-        // a mitad de camino (s = 0.5) ya va el 71 % hacia el azul del cenit.
-        const glm::vec3 c = glm::mix(horizonte_cubo_, kCenitDegrade, std::sqrt(s));
-        // De [0, 1] a un byte 0..255 (+0.5 = redondear al más cercano en vez
-        // de truncar). Alfa 255 (opaco; no se usa).
-        degr.pixels[static_cast<std::size_t>(i) * 4U + 0U] = static_cast<unsigned char>(c.r * 255.0f + 0.5f);
-        degr.pixels[static_cast<std::size_t>(i) * 4U + 1U] = static_cast<unsigned char>(c.g * 255.0f + 0.5f);
-        degr.pixels[static_cast<std::size_t>(i) * 4U + 2U] = static_cast<unsigned char>(c.b * 255.0f + 0.5f);
-        degr.pixels[static_cast<std::size_t>(i) * 4U + 3U] = 255U;
-    }
     // Se sube como textura 1D. En fondo.fs se lee con la ELEVACIÓN de cada
     // dirección: s = asin(d.z) / 90° (0 en el horizonte, 1 mirando arriba).
-    degrade_.load_1d(degr);
+    const glm::vec3 kCenitDegrade(0.22f, 0.42f, 0.78f);
+    degrade_.load_1d(armar_degrade(horizonte_cubo_, kCenitDegrade));
+
+    // --- Degradé del CREPÚSCULO (P09, día/noche paso 3, decisión 29) ----------
+    // El MISMO armado, con los colores del cielo al atardecer (ver
+    // kHorizonteCrepusculo y kCenitCrepusculo en Skybox.h). fondo.fs lo lee con
+    // la misma s y mezcla el cielo hacia él según la hora (uCrepusculo).
+    crepusculo_.load_1d(armar_degrade(kHorizonteCrepusculo, kCenitCrepusculo));
 }
 
 glm::vec3 Skybox::color_horizonte() const
@@ -289,15 +306,17 @@ void Skybox::draw(const ParametrosFondo& p) const
     //      binding = 0 -> uCielo        (samplerCube) <- el cubemap
     //      binding = 1 -> uTexturaSuelo (sampler2D)   <- el pasto del terreno
     //      binding = 2 -> uDegrade      (sampler1D)   <- el degradé 1D
+    //      binding = 3 -> uDegradeCrepusculo (sampler1D) <- el del crepúsculo (P09)
     //    Por eso los números: tienen que COINCIDIR con los del shader. Si se
     //    enchufara el degradé en la 0, uCielo leería una textura de otro tipo.
-    //    Se usan las tres siempre: el shader lee las tres en cada fragmento
-    //    (y elige después), así que todas tienen que estar enchufadas.
+    //    Se usan las cuatro siempre: el shader lee las cuatro en cada fragmento
+    //    (y elige o mezcla después), así que todas tienen que estar enchufadas.
     cubemap_.bind(0);
     if (p.suelo != nullptr) {
         p.suelo->bind(1);
     }
     degrade_.bind(2);
+    crepusculo_.bind(3);   // P09, día/noche paso 3
 
     // 3) Estado para el fondo:
     //    - GL_LEQUAL: el fondo (profundidad 1) pasa donde el z-buffer quedó en 1.

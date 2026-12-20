@@ -3,7 +3,7 @@
 // (Práctico 09: Parte 1, el archivo común; Parte 2, la luz del suelo; Parte 3,
 // el avión y Blinn-Phong; Parte 4, la niebla exponencial; Parte 5, la
 // corrección gamma; opcional "halo del sol", la bruma que se aclara hacia el sol;
-// opcional "día/noche", el brillo del cielo de la noche)
+// opcional "día/noche", el brillo del cielo de la noche y el peso del crepúsculo)
 //
 // El terreno, el avión y el fondo (que pinta el suelo continuado) tienen que
 // usar EL MISMO sol y LA MISMA niebla: si uno usara otro modelo u otros
@@ -71,6 +71,15 @@ uniform int   uHalo;          // 0 = completo: halo en el cielo + bruma más cla
 // DE NOCHE, ADEMÁS, uSolDir y uSolColor son los de la LUNA (la misma luz
 // direccional; ver DiaNoche::luz_directa): iluminar() y el halo no cambian.
 uniform vec3  uBrilloCielo;
+
+// Opcional "ciclo día/noche", paso 3 (el CREPÚSCULO, decisiones 29 y 32 a 34).
+// Cuánto se mezcla el cielo hacia el degradé del crepúsculo (naranja rosado en
+// el horizonte, azul oscuro arriba): 0 de día y de noche, hasta 0,8 alrededor
+// de la puesta (DiaNoche::peso_crepusculo); 0 siempre con la tecla A apagada.
+// Igual que uBrilloCielo, solo lo usa fondo.fs: la niebla ya llega mezclada
+// hacia el horizonte del crepúsculo desde main (uNieblaColor), con este mismo
+// peso, así que el terreno y el avión no lo necesitan.
+uniform float uCrepusculo;
 
 // --- Material (Partes 2 y 3) ----------------------------------------------------
 // Coeficientes del modelo de Phong de UN objeto. Es un dato del OBJETO, no de

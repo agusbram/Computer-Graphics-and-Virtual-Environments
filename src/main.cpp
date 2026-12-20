@@ -15,7 +15,13 @@
 //      azulado de noche, con el crepúsculo entre +6° y -12°) multiplica al
 //      cielo (fondo.fs), a la niebla y a la luz ambiente (acá); y de noche la
 //      luz directa es la LUNA LLENA, opuesta al sol (~8 %, azulada).
-//   (Siguen: el tinte del crepúsculo y las estrellas.)
+//   5. Paso 3, EL CREPÚSCULO (decisiones 29 y 32 a 34): alrededor de la puesta
+//      (y de la salida) el cielo se mezcla hacia un degradé naranja rosado ->
+//      azul oscuro (fondo.fs; lo arma el Skybox), con un peso de 0 a 0,8
+//      (DiaNoche::peso_crepusculo). La niebla se mezcla ACÁ hacia el horizonte
+//      de ese degradé con el mismo peso: sin franja. Tecla A: con / sin
+//      crepúsculo, para comparar con el paso 2.
+//   (Sigue: las estrellas.)
 //
 // Lo nuevo del Práctico 09, opcional — el HALO DEL SOL:
 //   1. En el cielo, un disco de 2° (el sol real mide 0,53°) y un resplandor
@@ -227,6 +233,8 @@ struct AppContext {
     bool  gamma         = true;     // C: corrección gamma activa (lo correcto) / apagada (Parte 5)
     int   modo_halo     = 0;        // Y: 0 completo (halo + bruma hacia el sol), 1 solo el halo
                                     //    del cielo, 2 sin halo (opcional "halo del sol")
+    bool  crepusculo    = true;     // A: con el tinte del crepúsculo (día/noche, paso 3) / sin él
+                                    //    (el atardecer del paso 2, para comparar)
 };
 
 // P09 (día/noche): la hora y la altura del sol en una línea, para la consola
@@ -234,6 +242,8 @@ struct AppContext {
 // Paso 2: más qué luz ilumina (el sol o la luna) y cuánto queda del brillo
 // del cielo, cuando ya no está entero. Por ejemplo:
 //   "18:20, sol a -5.2 grados (de noche: ilumina la luna, a 5.2 grados); cielo al 37 %"
+// Paso 3: y cuánto tinte del crepúsculo hay, cuando hay. Por ejemplo:
+//   "17:40, sol a 4.8 grados; cielo al 99 %; crepusculo al 41 %"
 static std::string describir_sol(const DiaNoche& dia)
 {
     // round(x·10)/10: se muestra con un decimal, 24.8 y no 24.8047. Los
@@ -256,6 +266,13 @@ static std::string describir_sol(const DiaNoche& dia)
     const long cielo  = std::lround((b.r + b.g + b.b) / 3.0f * 100.0f);
     if (cielo < 100) {
         texto << "; cielo al " << cielo << " %";
+    }
+    // Paso 3: cuánto se mezcla el cielo hacia el degradé del crepúsculo, en %
+    // (de 0 a 80). Solo si hay algo de tinte. Es el peso de la HORA: con la
+    // tecla A apagada no se aplica, pero se informa igual.
+    const long crep = std::lround(dia.peso_crepusculo() * 100.0f);
+    if (crep > 0) {
+        texto << "; crepusculo al " << crep << " %";
     }
     return texto.str();
 }
@@ -657,6 +674,12 @@ int main()
                           << "al " << std::lround((piso.r + piso.g + piso.b) / 3.0f * 100.0f)
                           << " % (azulado) desde -12 grados; de noche ilumina la luna llena, "
                           << "opuesta al sol (sale 18:00, cenit 00:00)" << std::endl;
+                // P09 (día/noche, paso 3): el crepúsculo.
+                const glm::vec3 hc = fondo.color_horizonte_crepusculo();
+                std::cout << "crepusc. : el cielo se mezcla hacia un degrade naranja rosado (horizonte ("
+                          << hc.r << ", " << hc.g << ", " << hc.b << ")) -> azul oscuro con el sol "
+                          << "entre 10 y -12 grados (" << std::lround(peso_crepusculo(0.0f) * 100.0f)
+                          << " % de 0 a -4 grados); la niebla, hacia su horizonte; A lo apaga" << std::endl;
             }
 
             // --- Luz y niebla de la escena (Práctico 09, Partes 1 a 5) ------
@@ -727,7 +750,8 @@ int main()
                       << "R=Phong / Blinn-Phong, "
                       << "J=niebla (horizonte / gris / cielo sin niebla), "
                       << "C=correccion gamma, "
-                      << "Y=halo del sol (completo / solo cielo / sin halo)" << std::endl;
+                      << "Y=halo del sol (completo / solo cielo / sin halo), "
+                      << "A=crepusculo (con / sin tinte)" << std::endl;
             {
                 GLint muestras = 0;
                 glGetIntegerv(GL_SAMPLES, &muestras);
@@ -994,6 +1018,14 @@ int main()
                 const glm::vec3 brillo = dia.brillo_cielo();
                 luz.brillo_cielo = brillo;
                 luz.ambiente     = ambiente_dia * brillo;
+                // P09 (día/noche, paso 3): el PESO DEL CREPÚSCULO según la
+                // altura del sol (decisiones 29 y 33): 0 de día y de noche,
+                // hasta 0,8 alrededor de la puesta. Con la tecla A apagada
+                // (decisión 34), 0 siempre: el atardecer del paso 2. Como el
+                // brillo, se usa en DOS lugares con el MISMO valor: el cielo
+                // (fondo.fs, uCrepusculo) y la niebla (acá, abajo).
+                const float crepusculo = ctx.crepusculo ? dia.peso_crepusculo() : 0.0f;
+                luz.crepusculo = crepusculo;
                 // P09 (Parte 5): CORRECCIÓN GAMMA (tecla C). Los shaders
                 // mezclan la niebla en LINEAL (aplicar_niebla y el cielo de
                 // fondo.fs usan uNieblaColor tal cual), así que con la
@@ -1006,9 +1038,25 @@ int main()
                 // brillo del cielo; la luz se multiplica en lineal, igual que
                 // el cielo en fondo.fs (con la gamma apagada, los dos
                 // multiplican el sRGB: también coinciden).
-                luz.gamma        = ctx.gamma ? 1 : 0;
-                luz.niebla_color = (ctx.gamma ? glm::pow(niebla_srgb, glm::vec3(kGamma))
-                                              : niebla_srgb) * brillo;
+                // Día/noche (paso 3): ANTES del brillo, la niebla se MEZCLA
+                // hacia el horizonte del degradé del crepúsculo con el mismo
+                // peso con el que fondo.fs mezcla el cielo, y también en
+                // lineal: el suelo lejano y el cielo del horizonte siguen
+                // valiendo lo mismo (sin franja). Con la niebla gris (J) no se
+                // mezcla: es la verificación de la franja y tiene que seguir
+                // siendo gris.
+                luz.gamma = ctx.gamma ? 1 : 0;
+                // a_lineal() del código común, del lado de la CPU: c^2,2 con la
+                // corrección activa; el color tal cual sin ella.
+                const auto a_lineal_cpu = [&](const glm::vec3& c) {
+                    return ctx.gamma ? glm::pow(c, glm::vec3(kGamma)) : c;
+                };
+                glm::vec3 niebla = a_lineal_cpu(niebla_srgb);
+                if (ctx.modo_niebla != 1) {
+                    niebla = glm::mix(niebla, a_lineal_cpu(fondo.color_horizonte_crepusculo()),
+                                      crepusculo);
+                }
+                luz.niebla_color = niebla * brillo;
                 // visibilidad = 0 es la señal de "niebla apagada" (tecla N): el
                 // código común no aplica niebla si uVisibilidad <= 0 (y el
                 // fondo no mezcla el cielo).
@@ -1326,6 +1374,23 @@ void key_callback(GLFWwindow* window, int key, [[maybe_unused]] int scancode,
                                 "solo el halo del CIELO (la niebla, de un solo color)",
                                 "SIN halo (como la Parte 5)"};
         std::cout << "[Y] halo del sol: " << modos[ctx->modo_halo] << std::endl;
+    }
+
+    // --- Práctico 09 (opcional día/noche, paso 3): el crepúsculo ---------------
+    // Decisión 34: A (de "atardecer") prende y apaga el tinte del crepúsculo,
+    // para mostrar qué agrega. Apagado, el atardecer es el del paso 2: el cielo
+    // solo se oscurece. Se ve mejor alrededor de las 18:00 (O/P), mirando al
+    // horizonte. Afecta al cielo y a la niebla juntos (los dos usan el mismo
+    // peso), así que con o sin tinte no aparece franja.
+    if (key == GLFW_KEY_A) {
+        ctx->crepusculo = !ctx->crepusculo;
+        std::cout << "[A] crepusculo: " << (ctx->crepusculo
+                     ? "CON tinte (el cielo y la niebla se mezclan hacia el naranja rosado)"
+                     : "SIN tinte (como el paso 2: el cielo solo se oscurece)");
+        if (ctx->dia != nullptr) {
+            std::cout << "; " << describir_sol(*ctx->dia);
+        }
+        std::cout << std::endl;
     }
 }
 

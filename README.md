@@ -81,7 +81,7 @@ que se desarrollan los prácticos del proyecto integrador
     `O`/`P`; el sol pintado del cubemap no se mueve). La bruma se aclara hacia
     el sol en el suelo lejano y en el cielo del horizonte por igual (sin
     costura). Tecla `Y`.
-  - *Opcional: ciclo día/noche* (pasos 1 y 2 de 4 ✔): el sol gira alrededor de un
+  - *Opcional: ciclo día/noche* (pasos 1, 2 y 3 de 4 ✔): el sol gira alrededor de un
     eje horizontal según la **hora** (sale a las 6:00, cenit a las 12:00, pasa
     por el sol pintado a las 16:00 y se pone a las 18:00), con un reloj (tecla
     `D`: detenido / un día en 2 min / en 30 s). Su color sale de la misma ley que
@@ -89,7 +89,10 @@ que se desarrollan los prácticos del proyecto integrador
     cerca del horizonte, y **apagado** debajo de él. **De noche** (paso 2), el
     cielo, la niebla y la luz ambiente bajan juntos hasta ~4 % azulado, y la luz
     es la de la **luna llena**, opuesta al sol (sale naranja, ~8 % del sol).
-    Módulo `DiaNoche`. Siguen el crepúsculo y las estrellas.
+    **En el crepúsculo** (paso 3), alrededor de la puesta y de la salida, el
+    cielo se mezcla hasta un 80 % hacia un degradé **naranja rosado → azul
+    oscuro**, y la niebla hacia su horizonte con el mismo peso (sin franja).
+    Tecla `A`. Módulo `DiaNoche`. Siguen las estrellas.
 
 ---
 
@@ -128,7 +131,7 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
   del avión con `M` en lugar de la matriz normal (el error); `R` = Phong ↔
   Blinn-Phong; `J` = color de la niebla (horizonte / gris / cielo sin niebla);
   `C` = corrección gamma (activa / apagada); `Y` = halo del sol (completo /
-  solo el cielo / sin halo).
+  solo el cielo / sin halo); `A` = tinte del crepúsculo (con / sin).
 - **Mouse**: botón izquierdo arrastrado = orbitar (yaw/pitch); botón derecho
   arrastrado (vertical) = acercar/alejar.
 - La consola muestra versión de driver/vendor/GLSL al arrancar.
@@ -159,7 +162,7 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │       ├── Shader.h/.cpp       # dueño del programa linkeado + uniforms (DSA); P09: varios archivos por etapa
 │       ├── ShaderSource.h      # fuente de un programa: lista de archivos por etapa (P09)
 │       ├── Iluminacion.h/.cpp  # sol + niebla de la escena: un solo lugar en la CPU (P09)
-│       ├── DiaNoche.h/.cpp     # reloj del día: el sol gira, se calienta y se apaga; la noche y la luna (P09, opcional)
+│       ├── DiaNoche.h/.cpp     # reloj del día: el sol gira, se calienta y se apaga; la noche, la luna y el crepúsculo (P09, opcional)
 │       ├── Primitives.h/.cpp   # cube(), cylinder(), cone() (ápice por gajo, P09) y sphere() (opcional)
 │       ├── Aircraft.h/.cpp     # modelo de la aeronave: piezas + locales + pose (+ material por apariencia, P09)
 │       ├── Material.h          # {kd, ks, ns}: coeficientes de Phong de una pieza (P09)
@@ -178,7 +181,7 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │   ├── main_test_rm.cpp        # test standalone del ResourceManager
 │   ├── main_test_primitives.cpp# verificación de winding por producto vectorial
 │   ├── main_test_normales.cpp  # normales: borde x 2 del terreno, ápice del cono, matriz normal (P09)
-│   └── main_test_dia_noche.cpp # día/noche: recorrido, reloj, color del sol, hora como texto, noche y luna (P09)
+│   └── main_test_dia_noche.cpp # día/noche: recorrido, reloj, color del sol, hora como texto, noche, luna y crepúsculo (P09)
 ├── third_party/
 │   ├── glad/               # cargador de funciones OpenGL
 │   ├── FastNoiseLite/      # ruido procedural para el heightmap (Práctico 07)
@@ -317,7 +320,9 @@ de su lado; la dirección es unitaria y perpendicular al eje a toda hora), el
 aire 1 en el cenit y ~40 en el horizonte; el azul cae más que el rojo; apagado
 debajo del horizonte), la hora como texto y la **noche** (el brillo del cielo:
 1 de día, ~4 % azulado de noche, sin saltos; la luna opuesta al sol, ~8 % y
-azulada, que reemplaza al sol con las dos luces en 0). 49 verificaciones.
+azulada, que reemplaza al sol con las dos luces en 0) y el **crepúsculo** (el
+peso de la mezcla: 0 de día y de noche, 0,8 entre la puesta y −4°, sin saltos
+e igual al amanecer). 55 verificaciones.
 
 ```bash
 g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp \
@@ -508,6 +513,7 @@ Se hace **parte por parte**. Hecho hasta ahora:
 | **Opcional (halo):** `iluminacion.glsl`, `Iluminacion`, `main.cpp` | `color_niebla(dir)`: la bruma se aclara hacia el sol; la usan `aplicar_niebla()` y el cielo del horizonte. Uniform `uHalo`, tecla `Y`. |
 | **Opcional (día/noche, paso 1):** `DiaNoche.h/.cpp` (nuevo), `main.cpp` | El reloj del día: la hora como ángulo, el sol que gira alrededor de un eje horizontal (`glm::rotate`) y su color (`0,9 · e^(−τ·(masa − 1))` por canal, apagado debajo del horizonte). Teclas `D`, `O`/`P` (la hora) y `H`; la hora en el título. Se borró `sol_con_elevacion()`. |
 | **Opcional (día/noche, paso 2):** `DiaNoche`, `Iluminacion`, `main.cpp`, `fondo.fs` | La noche: `brillo_cielo()` (1 de día, ~4 % azulado desde −12°) multiplica al cielo (`uBrilloCielo`, en `fondo.fs`), a la niebla y al ambiente (en `main`). De noche la luz directa es la **luna llena**, opuesta al sol (`luz_directa()`): la misma luz direccional, ~8 % y azulada; el halo la dibuja. |
+| **Opcional (día/noche, paso 3):** `DiaNoche`, `Skybox`, `Iluminacion`, `main.cpp`, `fondo.fs` | El crepúsculo: `peso_crepusculo()` (0 desde 10°, 0,8 de 0° a −4°, 0 desde −12°). El `Skybox` arma un segundo degradé 1D (naranja rosado → azul oscuro, con `armar_degrade`, la misma función que el del P08); `fondo.fs` mezcla el cielo hacia él (`uCrepusculo`) antes del brillo, y `main` mezcla la niebla hacia su horizonte con el mismo peso. Tecla `A`. |
 
 - **Parte 1 = reorganización:** la imagen sale igual que en el P08 (verificado con capturas). La niebla sigue siendo lineal hasta la Parte 4.
 - **Parte 2 = el terreno iluminado:** verificado con los tres modos de `B` desde la misma cámara, el sol bajo y alto, el brillo igual a los dos lados del borde malla/suelo continuado y la normal como color en el borde de los anillos (con capturas en `docs-p09/img/`).
@@ -515,6 +521,7 @@ Se hace **parte por parte**. Hecho hasta ahora:
 - **Parte 4 = la niebla exponencial:** verificado con la niebla gris (aparece la franja), el cielo sin niebla (vuelve la línea del P08), el borde del clipmap con y sin niebla, y el contraste del terreno medido a varias alturas.
 - **Parte 5 = la corrección gamma:** verificado con la misma vista con y sin `C` (el cielo sale igual: diferencia media 0,04 sobre 255), el avión con sus tres apariencias, y las dos fallas de la guía provocadas a propósito en una copia de los shaders (cielo lavado, franja en el horizonte). El ambiente y la visibilidad se eligieron midiendo varias opciones sobre el mismo cuadro.
 - **Opcional: halo del sol:** verificado sobre el degradé (disco de ~29 px medido), con el sol bajo (dos soles con `O`/`P`; sin costura en el horizonte con los tres modos de `Y`), con `J` en gris (la franja sigue apareciendo) y en la vista normal (de espaldas al sol no cambia nada).
+- **Opcional: día/noche, paso 3:** verificado con el test (55 de 55), el atardecer de a 20 minutos con y sin `A` (el horizonte medido coincide con la cuenta de la niebla: sin franja), el lado opuesto al sol, el cenit (azul oscuro) y el degradé (`K`).
 - **Opcional: día/noche, paso 2:** verificado con el test (49 de 49), el anochecer de a 20 minutos del lado del sol pintado (cielo, niebla y terreno bajan juntos, sin franja, hasta el azul marino de las 19:00), la luna del otro lado (sale naranja a las 18:20, blanca a las 19:00, celeste a las 21:00), el reflejo de la luna en el avión de metal, el contraste del relieve de noche y las teclas `C`, `J` e `Y` de noche.
 - **Opcional: día/noche, paso 1:** verificado con el test (36 de 36), el atardecer de a 20 minutos (el disco pasa de blanco a amarillo y naranja, y se esconde detrás de las lomas), el terreno y el avión de espaldas al sol (oliva y naranja con el sol bajo; de noche, solo la luz ambiente y nada desde abajo), el reloj con y sin pausa y la imagen de arranque (difiere 0,1 a 0,5 niveles de la del halo).
 - **Arreglo:** un shader que no compila ya no hace caer el programa (se lanza una excepción en vez de cerrar la ventana antes de destruir los `Shader`).

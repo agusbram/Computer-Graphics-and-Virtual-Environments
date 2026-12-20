@@ -85,6 +85,20 @@ struct Iluminacion {
     // franja clara (la verificación de la Parte 4, con la niebla gris).
     glm::vec3 brillo_cielo {1.0f};
 
+    // --- Crepúsculo (opcional día/noche, paso 3; decisiones 29, 32 a 34) ---
+    // Cuánto se MEZCLA el cielo hacia el degradé del crepúsculo (naranja
+    // rosado en el horizonte, azul oscuro arriba; lo arma el Skybox): 0 de día
+    // y de noche, hasta 0,8 alrededor de la puesta (DiaNoche::peso_crepusculo;
+    // tecla A: 0 siempre, para comparar). Como el brillo del cielo, aparece en
+    // DOS lugares que tienen que cambiar JUNTOS, con el MISMO valor:
+    //   - el CIELO que se ve: fondo.fs lo mezcla (uniform uCrepusculo);
+    //   - el color de la NIEBLA: main lo mezcla en la CPU hacia el horizonte
+    //     del crepúsculo (Skybox::color_horizonte_crepusculo), y ya llega
+    //     mezclado en niebla_color.
+    // Si el cielo se tiñera y la niebla no, en el horizonte quedaría una franja
+    // (el cielo naranja arriba, el suelo lejano gris azulado abajo).
+    float     crepusculo {0.0f};
+
     // --- Niebla ---
     // Parte 4: EXPONENCIAL, f = 1 - e^(-d/V) (aplicar_niebla, código común). Un
     // solo parámetro, la VISIBILIDAD V. (Hasta la Parte 3 era la lineal del
@@ -139,6 +153,7 @@ struct UniformsIluminacion {
     int gamma = -1;        // P09, Parte 5 (tecla C)
     int halo = -1;         // P09, opcional "halo del sol" (tecla Y)
     int brillo_cielo = -1; // P09, opcional día/noche, paso 2 (solo lo usa el fondo)
+    int crepusculo = -1;   // P09, opcional día/noche, paso 3 (solo lo usa el fondo)
 };
 
 // Busca (una vez) las ubicaciones en el programa e informa por consola cuántas

@@ -79,6 +79,21 @@
 //     resplandor sin cambios, y la bruma de color_niebla() se aclara hacia ella.
 //   - el SUELO CONTINUADO no cambia: se oscurece solo, porque lo ilumina la
 //     misma luz (la luna, débil) y el mismo ambiente (ya oscurecido) que la malla.
+//
+// Día/noche, paso 3 (EL CREPÚSCULO, decisiones 29 y 32 a 34):
+//   - un segundo degradé 1D, uDegradeCrepusculo (naranja rosado en el
+//     horizonte, azul oscuro arriba; lo arma el Skybox igual que el del P08),
+//     que se lee con la MISMA s (la elevación de d);
+//   - el cielo (cubemap o degradé, ya en lineal) se MEZCLA hacia él con el peso
+//     uCrepusculo: 0 de día y de noche, hasta 0,8 alrededor de la puesta. Con
+//     0,8 y no 1, las nubes del cubemap se siguen viendo, teñidas (decisión 33);
+//   - el tinte es el mismo hacia cualquier lado (decisión 32): el lado del sol
+//     sale más naranja por la bruma de color_niebla() y el halo, que siguen
+//     al color del sol;
+//   - va ANTES del brillo del cielo: el tinte se oscurece junto con el cielo
+//     a medida que anochece. Y antes de la niebla: cerca del horizonte el
+//     cielo se funde con uNieblaColor, que main ya mezcló hacia el horizonte
+//     del crepúsculo con el MISMO peso (sin franja).
 // -----------------------------------------------------------------------------
 
 // ENTRADA (in): la dirección de este píxel, interpolada desde fondo.vs (en el
@@ -91,6 +106,8 @@ out vec4 FragColor;
 layout (binding = 0) uniform samplerCube uCielo;          // unidad 0: el cubemap
 layout (binding = 1) uniform sampler2D   uTexturaSuelo;   // unidad 1: el pasto (el mismo de la malla)
 layout (binding = 2) uniform sampler1D   uDegrade;        // unidad 2: degradé (opcional)
+layout (binding = 3) uniform sampler1D   uDegradeCrepusculo; // unidad 3: degradé del crepúsculo
+                                                          // (P09, día/noche paso 3; sRGB)
 
 uniform int   uModoCielo;        // 0 = cubemap, 1 = degradé 1D (tecla K)
 uniform int   uSueloContinuado;  // 1 = suelo continuado, 0 = no (tecla G: se ve la banda)
@@ -104,8 +121,9 @@ uniform int   uNieblaCielo;      // P09, Parte 4: 1 = el cielo se funde con la n
 // La luz (uSolDir, uSolColor, uAmbiente, uModoSuelo, iluminar_suelo), la niebla
 // (uNieblaColor, uVisibilidad, aplicar_niebla, color_niebla), la posición del
 // ojo en mundo (uOjo), la corrección gamma (uGamma, a_lineal, a_srgb; Parte 5),
-// el modo del halo (uHalo, tecla Y) y el brillo del cielo (uBrilloCielo,
-// día/noche paso 2) vienen de iluminacion.glsl.
+// el modo del halo (uHalo, tecla Y), el brillo del cielo (uBrilloCielo,
+// día/noche paso 2) y el peso del crepúsculo (uCrepusculo, paso 3) vienen de
+// iluminacion.glsl.
 
 // Dirección de NUESTRA escena (Z arriba) -> convención del cubemap (Y arriba).
 // (x, y, z) -> (x, z, -y) es una ROTACIÓN de -90° alrededor del eje X: lleva
@@ -233,10 +251,24 @@ void main()
     float s          = clamp(elevacion / radians(90.0), 0.0, 1.0);
     vec3 cielo_degr  = texture(uDegrade, s).rgb;                        // color del degradé
     vec3 cielo       = (uModoCielo == 1) ? cielo_degr : cielo_cubo;     // el cielo elegido (tecla K)
+    // Día/noche, paso 3: el color del degradé del CREPÚSCULO en esta
+    // elevación (la misma s). Se lee siempre, aunque el peso sea 0, por lo
+    // mismo que las otras texturas (ver el comentario antes de elegir el
+    // color, al final de main).
+    vec3 cielo_crep  = texture(uDegradeCrepusculo, s).rgb;              // sRGB
     // P09 (Parte 5): el cielo elegido, a LINEAL (el cubemap es una foto y el
     // degradé se eligió mirando la pantalla: los dos están en sRGB). Así la
     // mezcla con la niebla de abajo se hace en lineal, como en el resto.
     cielo = a_lineal(cielo);
+    // Día/noche, paso 3 (decisiones 29 y 33): el CREPÚSCULO. El cielo se
+    // mezcla hacia el degradé naranja rosado -> azul oscuro con el peso de la
+    // hora (0 de día y de noche; hasta 0,8 en la puesta). En LINEAL, como la
+    // niebla: main mezcla el color de la niebla con el mismo peso y también
+    // en lineal, así en el horizonte siguen coincidiendo. Ejemplo, en la
+    // puesta (peso 0,8) y mirando al horizonte: 20 % del cielo de día + 80 %
+    // del naranja rosado. Con peso 0 (tecla A apagada, o de día), mix devuelve
+    // el cielo tal cual: igual que en el paso 2.
+    cielo = mix(cielo, a_lineal(cielo_crep), uCrepusculo);
     // Día/noche, paso 2 (decisión 28): la luz del cielo según la altura del
     // sol. Es luz, así que se multiplica en LINEAL (como el ambiente y la
     // niebla en main): de noche, el azul del cielo queda en ~4 %, azul marino.
@@ -303,9 +335,10 @@ void main()
                                                    // (P09, Parte 4: exponencial; hacia el horizonte t
                                                    // crece sin límite y f -> 1: el color de la niebla)
 
-    // Las TRES texturas se leyeron siempre, ANTES de elegir: el filtrado con
-    // mipmaps compara coordenadas de píxeles vecinos y dentro de un if eso no
-    // está definido. Recién ahora se elige el color.
+    // Las CUATRO texturas (tres hasta el día/noche, paso 3) se leyeron
+    // siempre, ANTES de elegir: el filtrado con mipmaps compara coordenadas de
+    // píxeles vecinos y dentro de un if eso no está definido. Recién ahora se
+    // elige el color.
     // debajo = el rayo baja (mira por debajo del horizonte) y el ojo está por
     // encima del suelo (si no, el plano nunca se cruzaría hacia abajo).
     bool debajo = (d.z < 0.0) && (uAlturaOjo > 0.0);

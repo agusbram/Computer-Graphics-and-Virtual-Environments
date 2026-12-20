@@ -35,6 +35,11 @@
 //     gris; el degradé usa un azul de cielo despejado, ver kCenitDegrade);
 //   - la DIRECCIÓN DEL SOL pintado en el cubemap (los píxeles más brillantes por
 //     encima del horizonte): el Práctico 09 pide que la luz coincida con él.
+//
+// Práctico 09 (día/noche, paso 3, decisión 29): arma un SEGUNDO degradé 1D,
+// el del CREPÚSCULO (naranja rosado en el horizonte, azul oscuro arriba), con
+// el mismo armado que el del P08 (armar_degrade, en Skybox.cpp). fondo.fs
+// mezcla el cielo hacia él al atardecer y al amanecer (uniform uCrepusculo).
 // -----------------------------------------------------------------------------
 
 #pragma once
@@ -98,6 +103,11 @@ public:
     // Color del horizonte del cielo ACTIVO (sRGB en [0, 1]): es el color de la
     // niebla, para que la lejanía se funda con el cielo que se está mostrando.
     glm::vec3 color_horizonte() const;
+    // P09 (día/noche, paso 3): el color del horizonte del degradé del
+    // CREPÚSCULO (sRGB en [0, 1]). Al atardecer main mezcla la niebla hacia
+    // él con el mismo peso que fondo.fs mezcla el cielo: así el suelo lejano y
+    // el cielo del horizonte siguen valiendo lo mismo (sin franja).
+    glm::vec3 color_horizonte_crepusculo() const { return kHorizonteCrepusculo; }
     // Color medio del cenit del cubemap (informativo, sRGB en [0, 1]).
     glm::vec3 color_cenit_cubemap() const { return cenit_cubo_; }
     // Dirección HACIA el sol pintado en el cubemap (mundo, Z arriba, unitaria) y
@@ -106,9 +116,26 @@ public:
     float     elevacion_sol_grados() const;
 
 private:
+    // --- Los colores del CREPÚSCULO (P09, día/noche paso 3, decisión 29) -----
+    // En sRGB [0, 1], elegidos a ojo (como el cenit del degradé del P08), y
+    // armados en un degradé con la MISMA forma que el del P08 (sqrt(s)):
+    //   - horizonte: NARANJA ROSADO, el color de la franja baja del cielo
+    //     después de la puesta. Más rojo que verde y más verde que azul
+    //     (naranja), con bastante azul (rosado);
+    //   - cenit: AZUL OSCURO, el cielo de arriba al atardecer (la luz que
+    //     llega ahí ya cruzó mucho aire y perdió casi todo el rojo).
+    // En el medio, la mezcla pasa por un violeta grisáceo: es el "violeta del
+    // crepúsculo" que se ve entre las dos zonas.
+    // No hace falta multiplicarlos por nada: fondo.fs mezcla el cielo hacia
+    // este degradé ANTES de oscurecerlo con el brillo del cielo (paso 2), así
+    // que se apaga solo a medida que anochece.
+    static inline const glm::vec3 kHorizonteCrepusculo {0.98f, 0.60f, 0.42f};
+    static inline const glm::vec3 kCenitCrepusculo {0.16f, 0.22f, 0.42f};
+
     Mesh      cubo_;
     Texture   cubemap_;
     Texture   degrade_;
+    Texture   crepusculo_;   // P09 (día/noche, paso 3): el degradé 1D del crepúsculo
     Shader    shader_;
     ModoCielo modo_ {ModoCielo::Cubemap};
 

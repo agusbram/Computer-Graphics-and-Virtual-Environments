@@ -20,6 +20,10 @@
 //      azulado de noche, y baja sin saltos en el medio; la luna está opuesta
 //      al sol, es la luz directa de noche (~8 %, azulada) y el cambio de sol a
 //      luna pasa con las dos luces en 0.
+// Y el paso 3:
+//   6. El CREPÚSCULO (decisiones 29 y 33): el peso de la mezcla vale 0 de día
+//      y de noche, 0,8 (no 1) entre la puesta y -4°, sube y baja sin saltos,
+//      y vale lo mismo al amanecer que al atardecer.
 //
 // Compilar y correr (desde la raíz del proyecto; es UNA sola línea):
 //   g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
@@ -32,7 +36,7 @@
 #include <glm/glm.hpp> // glm::vec3, length, dot, normalize, radians, lessThanEqual, all
 
 #include "core/DiaNoche.h"   // DiaNoche, LuzDirecta, masa_de_aire, transmitancia_aire, encendido_sol,
-                             // hora_texto, brillo_cielo, encendido_luna
+                             // hora_texto, brillo_cielo, encendido_luna, peso_crepusculo
 
 static int fallas = 0;
 
@@ -204,6 +208,48 @@ int main()
     verificar(cerca(encendido_luna(-1.0f), 0.0f, 1.0e-6f) && cerca(encendido_luna(-3.0f), 1.0f, 1.0e-6f)
                   && cerca(encendido_luna(-2.0f), 0.5f, 1.0e-6f) && cerca(encendido_luna(5.0f), 0.0f, 1.0e-6f),
               "encendido de la luna: 0 con el sol a -1 grado, 0,5 a -2, 1 a -3");
+
+    // --- 6. El crepusculo (paso 3, decisiones 29 y 33) ------------------------
+    std::cout << "6. El crepusculo (decisiones 29 y 33)" << std::endl;
+    verificar(peso_crepusculo(10.0f) == 0.0f && peso_crepusculo(45.0f) == 0.0f
+                  && peso_crepusculo(90.0f) == 0.0f,
+              "de dia (sol a 10 grados o mas) el cielo no se tine");
+    verificar(peso_crepusculo(-12.0f) == 0.0f && peso_crepusculo(-40.0f) == 0.0f
+                  && peso_crepusculo(-90.0f) == 0.0f,
+              "de noche (sol a -12 grados o menos) tampoco");
+    verificar(cerca(peso_crepusculo(0.0f), 0.8f, 1.0e-6f) && cerca(peso_crepusculo(-2.0f), 0.8f, 1.0e-6f)
+                  && cerca(peso_crepusculo(-4.0f), 0.8f, 1.0e-6f),
+              "entre la puesta (0) y -4 grados, el maximo: 0,8 (decision 33: no tapa del todo)");
+    verificar(cerca(peso_crepusculo(5.0f), 0.4f, 1.0e-6f) && cerca(peso_crepusculo(-8.0f), 0.4f, 1.0e-6f),
+              "a mitad de la subida (5 grados) y de la bajada (-8 grados), 0,4");
+    // Sin saltos ni dientes: de 12 a 0 grados no baja nunca, de -4 a -14 no
+    // sube nunca, y entre dos elevaciones a 0,1 grado nunca cambia mas de 0,02.
+    // (La pendiente maxima de smoothstep es 1,5 / ancho del tramo: en la
+    // bajada, de 8 grados, 1,5 / 8 x 0,8 = 0,15 por grado = 0,015 cada 0,1.
+    // Un salto, en cambio, seria de hasta 0,8 de golpe.)
+    bool sube_suave = true;
+    for (float e = 12.0f; e >= -14.0f; e -= 0.1f) {
+        const float antes_p   = peso_crepusculo(e + 0.1f);
+        const float ahora_p   = peso_crepusculo(e);
+        const bool  en_subida = (e >= 0.0f);
+        const bool  en_bajada = (e <= -4.0f);
+        if (std::fabs(ahora_p - antes_p) > 0.02f
+            || (en_subida && ahora_p < antes_p - 1.0e-6f)
+            || (en_bajada && ahora_p > antes_p + 1.0e-6f)) {
+            sube_suave = false;
+        }
+    }
+    verificar(sube_suave, "el peso sube y baja sin saltos (curvas en S)");
+    // Al amanecer y al atardecer, la misma elevacion da el mismo tinte: por
+    // ejemplo, el sol a 3 grados a las 6:12 (angulo 3) y a las 17:48 (177).
+    DiaNoche crep(pintado);
+    crep.mover(3.0f - crep.angulo());
+    const float manana = crep.peso_crepusculo();
+    crep.mover(177.0f - crep.angulo());
+    const float tarde = crep.peso_crepusculo();
+    verificar(manana > 0.0f && cerca(manana, tarde, 1.0e-4f)
+                  && cerca(tarde, peso_crepusculo(crep.elevacion_sol()), 1.0e-6f),
+              "con el sol a 3 grados, el mismo tinte al amanecer que al atardecer");
 
     std::cout << (fallas == 0 ? "TODO OK" : "HAY FALLAS") << " (" << fallas << " fallas)" << std::endl;
     return fallas == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
