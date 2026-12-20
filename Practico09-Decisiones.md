@@ -29,7 +29,7 @@ Mejorar la apariencia de la escena con **iluminación** y **niebla**:
 | 4 | Niebla exponencial (también en el avión y el cielo) | ✔ hecha (25-nov) |
 | 5 | Corrección gamma (y reajuste de la luz y la niebla) | ✔ hecha (25-nov) |
 | Opcional 1 | Halo del sol (y la bruma que se aclara hacia el sol) | ✔ hecho (26-nov) |
-| Opcional 2 | Ciclo día/noche, en 4 pasos. Paso 1: el sol que se mueve (reloj, recorrido, color y apagado) | ✔ paso 1 (26-nov); siguen la noche, el crepúsculo y las estrellas |
+| Opcional 2 | Ciclo día/noche, en 4 pasos. Paso 1: el sol que se mueve (reloj, recorrido, color y apagado). Paso 2: la noche (cielo, niebla y ambiente más oscuros, y la luna) | ✔ paso 1 (26-nov) y paso 2 (27-nov); siguen el crepúsculo y las estrellas |
 | Opcional 3 | Curvatura de la Tierra | sigue |
 
 La **presentación de avance** es el viernes 27 de noviembre. El objetivo es llegar con las Partes 1 a 5.
@@ -83,7 +83,7 @@ Se eligieron todas las recomendadas.
 | # | Pregunta | Decisión | Por qué |
 |---|---|---|---|
 | 20 | ¿Qué forma tiene el halo? | **Disco + resplandor** alrededor de la dirección de la luz. | Es lo que se ve en un cielo real con algo de bruma; sobre el degradé se reconoce como el sol. Solo resplandor parece una luz difusa; solo disco, artificial. |
-| 21 | ¿De qué tamaño el disco? | Primero **el real, 0,53°** (~7 px con la cámara de 45° en 600 px). Al verlo se veía **muy chico** y se agrandó a **2°** (~25 px), la otra opción que se había planteado. | El sol que percibimos parece más grande que su tamaño geométrico porque encandila; la pantalla no puede reproducir ese brillo, así que, como en los simuladores y los juegos, se dibuja más grande (consulta 22). |
+| 21 | ¿De qué tamaño el disco? | Primero **el real, 0,53°** (~7 px con la cámara de 45° en 600 px). Al verlo se veía **muy chico** y se agrandó a **2°** (~25 px), la otra opción que se había planteado. *(27-nov: se volvió a probar el real, ya con la luna, y se prefirió quedarse con 2° para los dos.)* | El sol que percibimos parece más grande que su tamaño geométrico porque encandila; la pantalla no puede reproducir ese brillo, así que, como en los simuladores y los juegos, se dibuja más grande (consulta 22). |
 | 22 | ¿De qué color e intensidad? | **Proporcional a `uSolColor`.** | El halo es la misma luz que ilumina la escena: si el sol cambia de color o se apaga (día/noche), lo sigue solo. |
 | 23 | ¿Qué pasa cerca del horizonte? | El halo del cielo **se funde con la niebla** como el resto del cielo, **y la bruma se aclara hacia el sol** (en los tres programas). | Sin costura con el sol bajo (el cielo y el suelo usan la misma función), y el sol bajo brilla a través de la bruma. Es la misma física que el halo: la dispersión hacia adelante. |
 | 24 | ¿Tecla? | **`Y` con tres modos:** completo / solo el halo del cielo / sin halo. | Como `B` y `J`: permite ver qué aporta cada parte. |
@@ -97,7 +97,7 @@ Se eligieron todas las recomendadas. Se implementa en 4 pasos, probando cada uno
 | 25 | ¿Cómo avanza la hora? | **Un reloj en la tecla `D`** con tres velocidades: detenido → normal (un día en 2 min) → rápido (un día en 30 s). Avanza con el tiempo de la **simulación** (la pausa también lo frena). `O`/`P` atrasan y adelantan la hora de a 20 min, sin topes; `H` vuelve a la hora del sol pintado. Arranca **detenido** en esa hora, y la hora se ve en el título de la ventana. | Arrancando detenido en la hora del sol pintado, al abrir el programa la luz viene de donde se ve el sol, como en la Parte 5. Las velocidades sirven para mirar un atardecer con calma o el día entero en medio minuto. Se descartaron solo a mano (sin reloj) y siempre andando. |
 | 26 | ¿Por dónde pasa el sol? | **Eje horizontal** (lo que dice la guía), orientado para que el recorrido pase por el **sol pintado**: sale a las 6:00 del lado opuesto, pasa por el cenit a las 12:00 y se pone a las 18:00 del lado del pintado, que queda como "el sol de las 16:00" (29,8°). | A las 16:00 la luz y el sol pintado coinciden, como pide la Parte 2. Al poner en marcha el reloj, el atardecer llega en ~10 s, del lado donde el cubemap tiene el sol. Se descartaron el pintado como sol de la mañana, el eje inclinado de Córdoba (31° S) y un este-oeste cualquiera (el halo no coincidiría nunca con el pintado). |
 | 27 | ¿Cómo cambian el color y la intensidad del sol? | **Con la misma ley que la niebla:** la luz que cruza el aire se atenúa como `e^(−τ·camino)`, con un τ por canal (dispersión de Rayleigh: más en el azul) y el camino por una capa de aire de 8 km sobre la Tierra esférica. Debajo del horizonte se **apaga**, suave mientras el disco se hunde (de +1° a −1°). | Salen solos el amarillo, el naranja, el rojo y la caída de intensidad, sin elegir colores a ojo. Consecuencia aceptada: a la hora del sol pintado el sol ya es apenas amarillo (al azul le falta un 20 %). Para que el disco del halo también se vea naranja, ahora se pinta con el **tono** del sol. Se descartaron una tabla de colores a mano y un solo `mix` de blanco a naranja. |
-| 28 | ¿Qué tan oscura es la noche? | Un **factor del cielo** según la elevación del sol (1 arriba de 6°, ~0,75 en la puesta, el mínimo desde −12°) que multiplica al cielo, a la niebla y a la luz ambiente. Mínimo ~4 %, azulado, **más una luna llena** del lado opuesto al sol: la misma luz direccional, débil (~8 % del sol) y azulada. | De noche se ve el relieve, no hay que tocar los shaders y el halo dibuja la luna solo. Se descartaron la noche sin luna (casi negra) y la noche negra. *(Paso 2.)* |
+| 28 | ¿Qué tan oscura es la noche? | Un **factor del cielo** según la elevación del sol (1 arriba de 6°, ~0,75 en la puesta, el mínimo desde −12°) que multiplica al cielo, a la niebla y a la luz ambiente. Mínimo ~4 %, azulado, **más una luna llena** del lado opuesto al sol: la misma luz direccional, débil (~8 % del sol) y azulada. | De noche se ve el relieve, no hay que tocar los shaders y el halo dibuja la luna solo. Se descartaron la noche sin luna (casi negra) y la noche negra. *(Paso 2, hecho el 27-nov. Al implementarlo: la luna se enciende recién cuando el sol terminó de apagarse, entre −1° y −3°, así la única luz cambia de dirección con las dos en 0. Del lado de los shaders cambió una sola línea, en `fondo.fs`: el cielo por el brillo.)* |
 | 29 | ¿Se tiñe el cielo al amanecer y al atardecer? | Además del halo y la bruma (que ya siguen al color del sol), un **degradé del crepúsculo**, armado como el del P08: naranja rosado en el horizonte y azul oscuro arriba. El cielo se mezcla hacia él con el sol cerca del horizonte, y la niebla toma el color del horizonte de esa mezcla (sin franja). | Es el "degradé para teñir el atardecer" de la decisión 14. *(Paso 3.)* |
 | 30 | ¿Estrellas? | **Procedurales en `fondo.fs`:** puntos de 1–2 px en una grilla de direcciones (una función *hash*), que aparecen al oscurecer, se funden con la niebla del horizonte y giran con el mismo eje que el sol. Sobre el cubemap, solo donde el cielo es azul. | Sin bajar ni convertir imágenes (un cubemap de estrellas de Poly Haven pedía convertir el HDRI y sacarle el paisaje). *(Paso 4.)* |
 | 31 | ¿Dónde va el código? | **Un módulo nuevo `DiaNoche`** (`src/core/DiaNoche.h/.cpp`): guarda la hora y la velocidad, y tiene funciones puras para la dirección y el color del sol. No depende de ningún otro módulo: `main` lo avanza en cada cuadro y copia el resultado a `luz`. | Es un "sistema" como los de `Arquitectura-Proyecto.md`, y las cuentas se prueban sin abrir una ventana (`tests/main_test_dia_noche.cpp`). Se descartó dejarlo en `main.cpp`, como el sol de la Parte 2. |
@@ -1044,7 +1044,7 @@ Se hace en 4 pasos (decisiones 25 a 31), parando para probar cada uno:
 | Paso | Qué | Decisiones | Estado |
 |---|---|---|---|
 | 1 | El sol que se mueve: reloj, recorrido, color y apagado | 25, 26, 27 y 31 | ✔ (26-nov) |
-| 2 | La noche: cielo, niebla y ambiente más oscuros, y la luna | 28 | sigue |
+| 2 | La noche: cielo, niebla y ambiente más oscuros, y la luna | 28 | ✔ (27-nov) |
 | 3 | El tinte del cielo en el crepúsculo | 29 | sigue |
 | 4 | Las estrellas | 30 | sigue |
 
@@ -1154,7 +1154,7 @@ dia/noche: el sol gira alrededor de un eje horizontal (sale 06:00, mediodia 12:0
 [D] reloj: NORMAL (un dia en 2 min); 16:00, sol a 29.8 grados (con la PAUSA puesta no avanza)
 ```
 
-**Lo que falta en este paso (es el paso 2):** de noche, el cielo y la niebla siguen siendo los del día, y la luz ambiente no cambia.
+**Lo que faltaba en este paso (lo hace el paso 2, más abajo):** de noche, el cielo y la niebla seguían siendo los del día, y la luz ambiente no cambiaba.
 
 ---
 
@@ -1178,9 +1178,139 @@ g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_n
 
 ---
 
+## Opcional 2, paso 2 — La noche (decisión 28)
+
+### Resumen de lo que se agregó (paso 2)
+
+| Pieza | Qué cambió |
+|---|---|
+| `src/core/DiaNoche.h/.cpp` | La **noche**: `brillo_cielo()` (cuánto queda de la luz del cielo), la **luna llena** (`direccion_luna`, `elevacion_luna`, `color_luna`) y `luz_directa()`, que devuelve el sol de día y la luna de noche. Funciones libres nuevas: `brillo_cielo(e)` y `encendido_luna(e)`. Struct nuevo: `LuzDirecta` (dirección, color y si es la luna). |
+| `Iluminacion.h/.cpp` | Campo nuevo `brillo_cielo` (uniform `uBrilloCielo`). El ambiente (0,1) queda, como el 0,9 del sol, como el valor de **día**: `main` lo cambia en cada cuadro. |
+| `main.cpp` | En cada cuadro: el **ambiente** y el **color de la niebla** se multiplican por el brillo del cielo, y la luz directa sale de `luz_directa()` (de noche, la luna). El color de borrado es el de la niebla oscurecida. La consola informa qué luz ilumina y cuánto queda del cielo; el título agrega "(luna)". |
+| `iluminacion.glsl` | Declara `uBrilloCielo` (solo lo usa el fondo). |
+| `fondo.fs` | Una línea: `cielo *= uBrilloCielo`, en lineal y antes del halo. El halo dibuja la luna sin cambios. |
+| `tests/main_test_dia_noche.cpp` | 13 verificaciones nuevas (49 en total): el brillo del cielo, la luna y el cambio de sol a luna. |
+
+### El brillo del cielo
+
+Cuánto queda de la luz del **cielo** de día, por canal, según la elevación del sol: 1 de día y un mínimo de noche, con una curva en S en el crepúsculo (`smoothstep`, como el apagado del sol: sin quiebres):
+
+```
+brillo = mix(piso, 1, smoothstep(−12°, +6°, elevación del sol)),      piso = (0,030  0,040  0,060)
+```
+
+| Sol | Hora (de tarde) | Brillo del cielo |
+|---|---|---|
+| 6° o más | hasta las 17:36 | 100 % |
+| 3° | 17:48 | 93 % |
+| 0° (puesta) | 18:00 | 75 % |
+| −3° | 18:12 | 52 % |
+| −6° (fin del crepúsculo civil) | 18:24 | 29 % |
+| −9° | 18:36 | 11 % |
+| −12° o menos (fin del náutico) | desde las 18:48 | 4 %, azulado |
+
+- **Los límites.** Por debajo de 6° empieza la "hora dorada": el sol ya alumbra poco al cielo. A −12° termina el crepúsculo náutico y el cielo ya está casi negro (a −6° termina el civil y a −18° el astronómico).
+- **El mínimo, ~4 % y azulado.** De noche el ojo ve con los **bastones**, más sensibles al azul verdoso que al rojo (efecto Purkinje): la noche de luna se percibe azulada. Es lo que imita la "noche americana" del cine (se filma de día con un filtro azul, subexpuesto). El mínimo no es negro: queda el cielo de la luna (y, en el paso 4, las estrellas).
+- **Dónde actúa.** La luz del cielo está en **tres** lugares, y los tres se multiplican por el **mismo** valor, en lineal (es luz):
+
+| Qué | Dónde se multiplica | Si no se multiplicara |
+|---|---|---|
+| El **cielo** que se ve (cubemap o degradé) | `fondo.fs`, recién pasado a lineal y **antes** del halo (el disco de la luna no se oscurece) | de noche, cielo de día |
+| El color de la **niebla** (luz del cielo dispersada por el aire) | `main`, en la CPU, después de pasarlo a lineal | el suelo lejano y el horizonte quedarían claros: una **franja**, como con la niebla gris (`J`) |
+| La luz **ambiente** (la que llega del cielo a las caras en sombra) | `main`, en la CPU | las sombras se verían como de día |
+
+- **El ambiente y la niebla se calculan en la CPU** una vez por cuadro y llegan ya oscurecidos (`uAmbiente`, `uNieblaColor`): el terreno y el avión no cambiaron. Solo el cielo necesitaba el valor en un shader.
+
+### La luna llena
+
+- **Del lado opuesto al sol.** Luna llena = la cara que vemos está toda iluminada, y eso pasa cuando la Tierra queda entre el sol y la luna. Recorre el mismo círculo que el sol, medio día corrida: **sale a las 18:00**, pasa por el **cenit a medianoche** y se pone a las 6:00. Es la dirección `−direccion_sol()`.
+- **Una sola luz direccional** (la de la guía, `uSolDir` / `uSolColor`). Como la luna llena está siempre opuesta al sol, nunca están los dos arriba: la luz es **la del astro que está arriba** (`luz_directa()`). Ni `iluminar()` ni el halo cambian: iluminan y dibujan lo que reciben.
+- **El cambio.** Con el sol a −1° su luz ya es 0 (su disco se hundió entero). Recién ahí empieza la luna, que llega entera con el sol a −3° (`encendido_luna`): de 18:04 a 18:12. En el cambio de dirección las dos luces valen **0**, así que el salto (180°) no se ve. Si se encendieran juntas, con una sola luz habría que elegir una dirección y la otra se apagaría de golpe.
+- **Su luz:** ~8 % del sol de mediodía, azulada: `(0,065  0,075  0,095) × 0,9`. Cruza el **mismo aire** que el sol (la misma transmitancia de la decisión 27), así que **sale naranja** y sube blanca. La luna de verdad es unas **400 000 veces** más débil que el sol, pero el ojo se acostumbra a la oscuridad (y una cámara expone más tiempo). La pantalla no puede mostrar ese rango: se eligió un valor con el que de noche se vea algo, igual que el disco del sol se dibuja más grande que el real.
+- **En el cielo,** el halo la dibuja sin cambios: con 20 × 0,085 = 1,7 > 1, el disco queda **opaco** y con su tono, a pleno brillo sobre el cielo oscuro. El resplandor es tenue (~0,02) y la bruma se aclara hacia ella.
+
+| Hora | Luna | Cómo se ve el disco (medido) |
+|---|---|---|
+| 18:20 | 5,2° | naranja (206, 181, 139) |
+| 19:00 | 15,2° | blanco (183, 184, 180) |
+| 21:00 | 45° | celeste pálido (166, 177, 196) |
+| 00:00 | 90° (cenit) | celeste pálido |
+
+### Verificación
+
+**1. El anochecer**, mirando hacia el lado del sol pintado (cubemap), con `P` de a 20 minutos:
+
+![El anochecer, del lado del sol pintado](docs-p09/img/24-dianoche-anochecer.jpg)
+
+- El **cielo despejado** (la mancha azul de la derecha, en sRGB): 17:40 (121, 137, 181) → 18:00 (106, 120, 159) → 18:20 (75, 86, 114) → 18:40 (33, 40, 60) → 19:00 (25, 32, 51), un azul marino. De ahí en adelante no cambia.
+- **El horizonte** (la niebla) baja con el cielo: 18:00 (177, 184, 200) → 19:00 (41, 49, 64). **No aparece franja** entre el suelo lejano y el cielo: los dos se oscurecen con el mismo valor.
+- **Las nubes** del cubemap quedan grises azuladas: parecen nubes iluminadas por la luna.
+- **El terreno** (franja de abajo): 17:40 (100, 104, 99) → 19:00 (22, 29, 27). A las 21:00 se aclara un poco, (28, 38, 28): la luna ya está alta (45°), del otro lado.
+
+**2. La luna**, del lado opuesto (el de la salida del sol):
+
+![La luna llena](docs-p09/img/25-dianoche-luna.jpg)
+
+- A las **18:20** sale **naranja**, con el cielo todavía al 35 %. A las **19:00**, blanca; a las **21:00**, celeste pálida y con un halo apenas visible. Sobre el degradé (`K`) igual.
+- **El avión de metal** (`T`) a las 21:00: el **reflejo azulado de la luna** a lo largo del fuselaje (la especular, con la luz de la luna).
+
+**3. El relieve de noche.** Desde 600 m más arriba (`RePág`), el contraste relativo del terreno (desvío / media de la luminancia en lineal, sin el grano del pasto): 0,05 a las 16:00; **0,08** a las 21:00 (luna a 45°); 0,03 a las 00:00 (luna en el cenit: como al mediodía, casi sin sombras) y 0,05 a las 03:00. El relieve **está**, pero oscuro: la pantalla separa poco los valores bajos (la luminancia va de 28 a 35 sobre 255). Si se quisiera más claro, alcanza con subir `kLunaLlena` en `DiaNoche.cpp`.
+
+**4. Las teclas de verificación, de noche:**
+- **`C` (sin gamma):** el cielo sale mucho **más oscuro** que con la corrección, porque el 4 % multiplica valores sRGB (con la corrección se ve como 0,04^(1/2,2) = 23 %). Es la misma lección de la Parte 5. La niebla hace la misma cuenta: **sin franja**.
+- **`J` en gris:** aparece la franja sobre el horizonte, como en la Parte 4 (el gris también se oscurece, pero no coincide con el cielo). `J` en "cielo sin niebla" vuelve la línea recta.
+- **`Y`:** "solo el cielo" saca la bruma hacia la luna; "sin halo" saca también el disco: de noche no se ve la luna.
+
+**5. Además:**
+- `tests/main_test_dia_noche.cpp`: **49 de 49** (13 nuevas). Los otros tres tests siguen pasando y `make clean && make` compila sin advertencias.
+- El informe de los uniforms: el terreno y el avión no usan `uBrilloCielo` (está previsto: solo lo usa el fondo).
+- La consola:
+
+```
+[luz]    terreno: usa 9 de 11 uniforms de la escena (no usa: uBlinnPhong, uBrilloCielo)
+[luz]    aeronave: usa 9 de 11 uniforms de la escena (no usa: uModoSuelo, uBrilloCielo)
+[luz]    fondo: usa 9 de 11 uniforms de la escena (no usa: uOjo, uBlinnPhong)
+noche    : cielo, niebla y ambiente al 100 % con el sol a 6 grados o mas, al 4 % (azulado) desde -12 grados; de noche ilumina la luna llena, opuesta al sol (sale 18:00, cenit 00:00)
+[O/P] 17:40, sol a 4.8 grados; cielo al 99 %
+[O/P] 18:00, sol a -0.2 grados (el disco cruza el horizonte: el sol se apaga o se enciende); cielo al 74 %
+[O/P] 18:20, sol a -5.2 grados (de noche: ilumina la luna, a 5.2 grados); cielo al 35 %
+[O/P] 18:40, sol a -10.2 grados (de noche: ilumina la luna, a 10.2 grados); cielo al 7 %
+[O/P] 19:00, sol a -15.2 grados (de noche: ilumina la luna, a 15.2 grados); cielo al 4 %
+```
+
+### Lo que no se puede arreglar sin editar el cubemap
+
+- **El sol pintado al anochecer.** Es una zona blanca saturada de la foto: a las 18:00 (cielo al 75 %) todavía se ve como una mancha clara, aunque el sol ya se puso. De noche queda como un grupo de nubes más claras. Es el mismo límite del halo: el cubemap es una foto de día.
+
+**Lo que falta (pasos 3 y 4):** al anochecer el cielo solo se **oscurece**: no se tiñe de naranja y rosado (paso 3). Y de noche todavía no hay estrellas (paso 4).
+
+---
+
+## Cómo probarlo (día/noche, paso 2)
+
+```bash
+make clean && make && ./bin/ogl-app
+```
+
+(`make clean` hace falta porque cambió `Iluminacion.h`, que incluyen varios archivos.)
+
+1. **Al arrancar,** la consola muestra la línea `noche    : ...`. A las 16:00 la escena es la de siempre.
+2. **El anochecer:** pausar (`ESPACIO`) y girar la cámara (botón izquierdo) hasta ver el horizonte del lado del sol pintado. Apretar **P** de a una desde las 17:40: el cielo, la niebla y el terreno se oscurecen juntos, sin franja en el horizonte, hasta quedar azul marino a las 19:00. La consola dice cuánto queda del cielo (`cielo al 35 %`).
+3. **La luna:** girar la cámara 180° (para el otro lado). A las 18:20 la luna sale **naranja** en el horizonte; con **P** sube blanca, y a las 21:00 está a 45°: hay que mirar hacia arriba (arrastrar hacia abajo). El título dice `(luna)`.
+4. **El degradé:** con **K**, la misma noche sobre el degradé: azul oscuro, sin nubes.
+5. **El avión:** con **T** (metal) a las 21:00, girar la cámara hasta ver el reflejo de la luna en el fuselaje.
+6. **Un día entero:** **H** (16:00), sacar la pausa y **D** dos veces (reloj rápido: un día en 30 s). Se ve el atardecer, la noche con la luna y el amanecer del otro lado.
+7. **De noche, las teclas C, J e Y** (ver la verificación): sin gamma la noche es más oscura; con la niebla gris vuelve la franja.
+8. **El test:**
+
+```bash
+g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
+```
+
+---
+
 ## Lo que sigue
 
-1. **Día/noche, paso 2 — la noche** (decisión 28): el factor del cielo (cielo, niebla y ambiente) y la luna.
-2. **Paso 3 — el crepúsculo** (decisión 29): el degradé naranja rosado del horizonte.
-3. **Paso 4 — las estrellas** (decisión 30).
-4. **Curvatura de la Tierra:** el horizonte que baja al subir.
+1. **Día/noche, paso 3 — el crepúsculo** (decisión 29): el degradé naranja rosado del horizonte.
+2. **Paso 4 — las estrellas** (decisión 30).
+3. **Curvatura de la Tierra:** el horizonte que baja al subir.

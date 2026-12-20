@@ -39,10 +39,49 @@ const glm::vec3 kTauRayleigh(0.0411f, 0.0974f, 0.2213f);
 // En la cuenta solo importa el cociente R/H.
 constexpr float kRsobreH = 6371.0f / 8.0f;
 
+// --- Decisión 28: la noche (paso 2) -------------------------------------------
+// EL CIELO se oscurece entre dos elevaciones del SOL:
+//   +6°  : desde acá para arriba, cielo de día (brillo 1). Por debajo empieza
+//          la "hora dorada": el sol ya alumbra poco al cielo y este se apaga.
+//   -12° : desde acá para abajo, noche cerrada (el mínimo). Es el fin del
+//          crepúsculo NÁUTICO (con el sol a -6° termina el civil y a -18° el
+//          astronómico): a -12° el cielo ya está casi negro y se ven las
+//          estrellas (paso 4).
+// Entre las dos, una curva en S (smoothstep), como el apagado del sol: sin
+// quiebres. Queda 0,75 en la puesta (0°) y ~0,29 a -6°.
+constexpr float kCieloDia   = 6.0f;
+constexpr float kCieloNoche = -12.0f;
+
+// El MÍNIMO de la noche: ~4 % de la luz del cielo de día, más en el azul. Es
+// lineal (multiplica a la luz). ¿Por qué azulado? De noche el ojo ve con los
+// BASTONES, que son más sensibles al azul verdoso que al rojo (efecto
+// Purkinje): la noche de luna se percibe azulada. Por eso el cine filma "noche
+// americana" (de día, con un filtro azul y subexpuesto). Ejemplo: el azul del
+// degradé arriba, (0,22 0,42 0,78) en sRGB, queda (0,04 0,10 0,22): un azul
+// marino oscuro (las cuentas, en lineal: se pasa a lineal, se multiplica y se
+// vuelve a sRGB).
+const glm::vec3 kPisoCielo(0.030f, 0.040f, 0.060f);
+
+// LA LUNA LLENA, relativa al sol de MEDIODÍA, por canal: ~8 %, azulada (por lo
+// mismo que el cielo). La de verdad es unas 400 000 veces más débil que el sol,
+// pero el ojo se acostumbra a la oscuridad (y una cámara expone más tiempo); la
+// pantalla no puede mostrar ese rango, así que se elige un valor con el que de
+// noche se vea el relieve (es lo mismo que pasó con el disco del sol, que se
+// dibuja más grande que el real porque la pantalla no encandila).
+const glm::vec3 kLunaLlena(0.065f, 0.075f, 0.095f);
+
+// La luna se enciende cuando el sol terminó de apagarse: con el sol a -1° la
+// luz del sol ya es 0 (encendido_sol) y desde ahí sube la de la luna, hasta
+// estar entera con el sol a -3°. Con UNA sola luz direccional no pueden estar
+// las dos encendidas a la vez (son direcciones opuestas): así nunca se
+// superponen y el cambio de dirección pasa cuando las dos valen 0.
+constexpr float kLunaEmpieza = -1.0f;
+constexpr float kLunaEntera  = -3.0f;
+
 } // namespace
 
 // =============================================================================
-// El color del sol (decisión 27)
+// El color del sol
 // =============================================================================
 
 float masa_de_aire(float elevacion_grados)
@@ -85,6 +124,27 @@ float encendido_sol(float elevacion_grados)
     // la niebla del cielo, Parte 4), sin quiebres. Sin esto se apagaría de
     // golpe al cruzar 0°: un salto de luz en toda la escena.
     return glm::smoothstep(-1.0f, 1.0f, elevacion_grados);
+}
+
+// =============================================================================
+// La noche (paso 2, decisión 28)
+// =============================================================================
+
+glm::vec3 brillo_cielo(float elevacion_sol_grados)
+{
+    // t: 0 de noche (sol a -12° o más abajo), 1 de día (a 6° o más arriba), con
+    // una S en el medio. Después se lleva [0, 1] a [kPisoCielo, 1] con mix:
+    // mix(a, b, t) = a + (b - a)·t, por canal. Así el mínimo no es negro: de
+    // noche queda un poco de cielo (el de la luna y las estrellas).
+    const float t = glm::smoothstep(kCieloNoche, kCieloDia, elevacion_sol_grados);
+    return glm::mix(kPisoCielo, glm::vec3(1.0f), t);
+}
+
+float encendido_luna(float elevacion_sol_grados)
+{
+    // smoothstep(a, b, x) con a > b también vale: da 0 en x = a y 1 en x = b.
+    // Acá: 0 con el sol a -1° (y más arriba), 1 con el sol a -3° (y más abajo).
+    return glm::smoothstep(kLunaEmpieza, kLunaEntera, elevacion_sol_grados);
 }
 
 std::string hora_texto(float hora)
@@ -218,4 +278,70 @@ glm::vec3 DiaNoche::color_sol(const glm::vec3& color_mediodia) const
     // proporcionales a uSolColor, también desaparecen.
     const float e = elevacion_sol();
     return color_mediodia * transmitancia_aire(e) * encendido_sol(e);
+}
+
+// =============================================================================
+// La noche: la luna y el brillo del cielo (paso 2, decisión 28)
+// =============================================================================
+
+glm::vec3 DiaNoche::direccion_luna() const
+{
+    // Luna LLENA = la cara que vemos está toda iluminada por el sol, y eso pasa
+    // cuando la Tierra queda entre los dos: la luna está del lado OPUESTO al
+    // sol. Recorre el mismo círculo que el sol, medio día corrida: sale a las
+    // 18:00 (cuando el sol se pone), pasa por el cenit a medianoche y se pone a
+    // las 6:00.
+    return -direccion_sol();
+}
+
+float DiaNoche::elevacion_luna() const
+{
+    return -elevacion_sol();
+}
+
+glm::vec3 DiaNoche::color_luna(const glm::vec3& color_mediodia) const
+{
+    // Como el sol (color_sol): su luz cruza el MISMO aire, así que se atenúa
+    // con la misma transmitancia y sale rojiza cerca del horizonte (la luna
+    // llena sale anaranjada). En vez de encendido_sol(), encendido_luna(): la
+    // luna recién ilumina cuando el sol se apagó. (Con el sol a -1° o más
+    // abajo la luna está a +1° o más arriba: su propio disco ya está entero
+    // sobre el horizonte.)
+    const float e_luna = elevacion_luna();
+    return color_mediodia * kLunaLlena * transmitancia_aire(e_luna)
+           * encendido_luna(elevacion_sol());
+}
+
+bool DiaNoche::luz_de_luna() const
+{
+    // Con el sol a -1° o más abajo, su luz es 0 (encendido_sol) y la que puede
+    // iluminar es la de la luna (que arranca en 0 justo ahí).
+    return elevacion_sol() <= kLunaEmpieza;
+}
+
+LuzDirecta DiaNoche::luz_directa(const glm::vec3& color_mediodia) const
+{
+    // UNA sola luz direccional para toda la escena (como pide la guía), que
+    // de día es el sol y de noche la luna. Los shaders no cambian: iluminan
+    // con lo que reciban en uSolDir/uSolColor, y el halo del cielo dibuja su
+    // disco ahí (de noche, la luna).
+    LuzDirecta luz;
+    if (luz_de_luna()) {
+        luz.direccion = direccion_luna();
+        luz.color     = color_luna(color_mediodia);
+        luz.es_luna   = true;
+    } else {
+        luz.direccion = direccion_sol();
+        luz.color     = color_sol(color_mediodia);
+        luz.es_luna   = false;
+    }
+    return luz;
+}
+
+glm::vec3 DiaNoche::brillo_cielo() const
+{
+    // La función libre (con la elevación del sol de ahora). El :: de adelante
+    // pide la del espacio global: adentro de la clase, brillo_cielo a secas
+    // sería este mismo método.
+    return ::brillo_cielo(elevacion_sol());
 }

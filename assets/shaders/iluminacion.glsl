@@ -2,7 +2,8 @@
 // iluminacion.glsl — código GLSL COMÚN a los fragment shaders de la escena
 // (Práctico 09: Parte 1, el archivo común; Parte 2, la luz del suelo; Parte 3,
 // el avión y Blinn-Phong; Parte 4, la niebla exponencial; Parte 5, la
-// corrección gamma; opcional "halo del sol", la bruma que se aclara hacia el sol)
+// corrección gamma; opcional "halo del sol", la bruma que se aclara hacia el sol;
+// opcional "día/noche", el brillo del cielo de la noche)
 //
 // El terreno, el avión y el fondo (que pinta el suelo continuado) tienen que
 // usar EL MISMO sol y LA MISMA niebla: si uno usara otro modelo u otros
@@ -60,6 +61,16 @@ uniform int   uGamma;         // 1 = corrección activa (lo correcto); 0 = sin c
 // con_halo_sol() en fondo.fs.
 uniform int   uHalo;          // 0 = completo: halo en el cielo + bruma más clara hacia el sol;
                               // 1 = solo el halo del cielo; 2 = sin halo (como la Parte 5)
+
+// Opcional "ciclo día/noche", paso 2 (la noche, decisión 28). Cuánto queda de la
+// luz del CIELO de día, por canal: (1, 1, 1) con el sol alto y ~4 % azulado de
+// noche. Solo lo usa fondo.fs, para oscurecer el cielo que se ve; el terreno y
+// el avión no lo necesitan, porque la niebla (uNieblaColor) y el ambiente
+// (uAmbiente) ya llegan oscurecidos desde main. Va acá, con el resto de la luz
+// de la escena, porque es parte de ella (struct Iluminacion, del lado de C++).
+// DE NOCHE, ADEMÁS, uSolDir y uSolColor son los de la LUNA (la misma luz
+// direccional; ver DiaNoche::luz_directa): iluminar() y el halo no cambian.
+uniform vec3  uBrilloCielo;
 
 // --- Material (Partes 2 y 3) ----------------------------------------------------
 // Coeficientes del modelo de Phong de UN objeto. Es un dato del OBJETO, no de

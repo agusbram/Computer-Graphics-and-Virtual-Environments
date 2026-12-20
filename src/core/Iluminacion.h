@@ -61,9 +61,29 @@ struct Iluminacion {
     // Desde el ciclo día/noche (opcional), main reemplaza sol_dir y sol_color
     // en cada cuadro con lo que calcula el reloj del día (DiaNoche): el 0,9 de
     // acá queda como el color del sol al MEDIODÍA, y el aire lo atenúa cuando
-    // el sol baja.
+    // el sol baja. Desde el paso 2, DE NOCHE estos dos campos llevan la LUNA
+    // (DiaNoche::luz_directa): la escena tiene UNA luz direccional, que es la
+    // del astro que está arriba. Los nombres quedan "sol" (y los uniforms
+    // uSolDir y uSolColor) porque de día, que es casi todo el tiempo, lo es.
+    // Lo mismo con el ambiente: el 0,1 es el de DÍA y main lo multiplica en
+    // cada cuadro por brillo_cielo (más abajo).
     glm::vec3 sol_color {0.9f};             // color e intensidad del sol (lineal: proporción de la luz)
     glm::vec3 ambiente {0.1f};              // luz ambiente (0,1 + 0,9 = 1: sin zonas quemadas)
+
+    // --- Brillo del cielo (opcional día/noche, paso 2; decisión 28) ---
+    // Cuánto queda de la luz del CIELO de día, por canal: (1, 1, 1) con el sol
+    // alto y ~4 % azulado de noche (DiaNoche::brillo_cielo). La luz del cielo
+    // aparece en tres lugares, y los tres tienen que oscurecerse JUNTOS:
+    //   - el CIELO que se ve (el cubemap o el degradé): fondo.fs lo multiplica
+    //     por este valor (uniform uBrilloCielo). Es el único que necesita
+    //     viajar a un shader;
+    //   - el color de la NIEBLA (es luz del cielo dispersada por el aire) y
+    //   - la luz AMBIENTE (la que llega del cielo a las caras en sombra):
+    //     a estos dos los multiplica main en la CPU, una vez por cuadro, y ya
+    //     llegan oscurecidos a los shaders en niebla_color y ambiente.
+    // Si el cielo se oscureciera y la niebla no, el horizonte quedaría con una
+    // franja clara (la verificación de la Parte 4, con la niebla gris).
+    glm::vec3 brillo_cielo {1.0f};
 
     // --- Niebla ---
     // Parte 4: EXPONENCIAL, f = 1 - e^(-d/V) (aplicar_niebla, código común). Un
@@ -118,6 +138,7 @@ struct UniformsIluminacion {
     int blinn_phong = -1;  // P09, Parte 3 (tecla R)
     int gamma = -1;        // P09, Parte 5 (tecla C)
     int halo = -1;         // P09, opcional "halo del sol" (tecla Y)
+    int brillo_cielo = -1; // P09, opcional día/noche, paso 2 (solo lo usa el fondo)
 };
 
 // Busca (una vez) las ubicaciones en el programa e informa por consola cuántas

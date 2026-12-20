@@ -67,6 +67,18 @@
 // Este archivo no calcula nada de eso: el halo ya seguía a uSolDir y a
 // uSolColor. Lo único que cambió es el DISCO, que ahora se pinta con el TONO
 // del sol (con_halo_sol): si no, al atardecer la pantalla lo recortaba a blanco.
+//
+// Día/noche, paso 2 (LA NOCHE, decisión 28):
+//   - el CIELO se multiplica por uBrilloCielo (código común): 1 de día, ~4 %
+//     azulado de noche. Va en LINEAL, recién pasado a lineal y ANTES del halo
+//     y de la niebla: es la luz del cielo la que baja, no la del astro (el
+//     disco de la luna no se oscurece) ni la de la niebla (que ya llega
+//     oscurecida, uNieblaColor, y tiene que coincidir con el suelo lejano).
+//   - de noche uSolDir y uSolColor son los de la LUNA (la misma luz
+//     direccional, DiaNoche::luz_directa): con_halo_sol() dibuja su disco y su
+//     resplandor sin cambios, y la bruma de color_niebla() se aclara hacia ella.
+//   - el SUELO CONTINUADO no cambia: se oscurece solo, porque lo ilumina la
+//     misma luz (la luna, débil) y el mismo ambiente (ya oscurecido) que la malla.
 // -----------------------------------------------------------------------------
 
 // ENTRADA (in): la dirección de este píxel, interpolada desde fondo.vs (en el
@@ -91,8 +103,9 @@ uniform int   uNieblaCielo;      // P09, Parte 4: 1 = el cielo se funde con la n
 
 // La luz (uSolDir, uSolColor, uAmbiente, uModoSuelo, iluminar_suelo), la niebla
 // (uNieblaColor, uVisibilidad, aplicar_niebla, color_niebla), la posición del
-// ojo en mundo (uOjo), la corrección gamma (uGamma, a_lineal, a_srgb; Parte 5)
-// y el modo del halo (uHalo, tecla Y) vienen de iluminacion.glsl.
+// ojo en mundo (uOjo), la corrección gamma (uGamma, a_lineal, a_srgb; Parte 5),
+// el modo del halo (uHalo, tecla Y) y el brillo del cielo (uBrilloCielo,
+// día/noche paso 2) vienen de iluminacion.glsl.
 
 // Dirección de NUESTRA escena (Z arriba) -> convención del cubemap (Y arriba).
 // (x, y, z) -> (x, z, -y) es una ROTACIÓN de -90° alrededor del eje X: lleva
@@ -129,6 +142,8 @@ vec3 a_cubemap(vec3 d)
 //    desparrama en el ojo (o en la lente) y lo agranda. La pantalla no puede
 //    reproducir ese brillo, así que, como en los simuladores y los juegos, el
 //    disco se dibuja más grande (unas 4 veces).
+//    (El 27-nov se volvió a probar el tamaño real, ya también con la luna, y
+//    se prefirió quedarse con 2° para los dos.)
 //    El borde se suaviza con smoothstep en ~0,16° (~2 px): sin eso quedaría
 //    escalonado, porque el MSAA solo suaviza los bordes de los triángulos, no
 //    lo que pinta el shader adentro de uno.
@@ -163,6 +178,15 @@ vec3 a_cubemap(vec3 d)
 // el halo lo sigue. Va en LINEAL (después de a_lineal(cielo) y antes de
 // a_srgb), como toda la luz desde la Parte 5: el resplandor se SUMA (es luz) y
 // el disco TAPA (ver arriba).
+//
+// LA LUNA (día/noche, paso 2): de noche uSolDir y uSolColor son los de la luna
+// llena, y esta misma función la dibuja. Su luz es ~8 % de la del sol, pero el
+// disco igual queda OPACO (20 × 0,085 = 1,7 > 1) y con su tono: un disco
+// celeste pálido a pleno brillo sobre el cielo oscuro, como se ve una luna
+// llena. Recién salida, su luz es rojiza (cruza mucho aire) y débil: el disco
+// aparece de a poco y anaranjado. El resplandor, en cambio, es tenue (~0,02):
+// un halo apenas visible alrededor, como el de la luna con algo de bruma.
+// (El disco mide 2°, igual que el del sol: la luna real también mide ~0,5°.)
 const float SOL_RADIO = radians(1.0);      // radio angular del disco: diámetro 2° (el real: 0,53°)
 const float SOL_BORDE = radians(0.08);     // medio ancho del borde suavizado (~2 px en total)
 const float K_DISCO   = 20.0;              // brillo del disco (× uSolColor): pasado 1, tapa del todo
@@ -213,6 +237,14 @@ void main()
     // degradé se eligió mirando la pantalla: los dos están en sRGB). Así la
     // mezcla con la niebla de abajo se hace en lineal, como en el resto.
     cielo = a_lineal(cielo);
+    // Día/noche, paso 2 (decisión 28): la luz del cielo según la altura del
+    // sol. Es luz, así que se multiplica en LINEAL (como el ambiente y la
+    // niebla en main): de noche, el azul del cielo queda en ~4 %, azul marino.
+    // Antes del halo: el disco de la luna (o del sol) no se oscurece con él.
+    // Con la gamma apagada (tecla C) se multiplica el sRGB: el cielo de noche
+    // sale más oscuro que con la corrección, y la niebla igual (main hace la
+    // misma cuenta con el mismo valor), así que tampoco hay franja.
+    cielo *= uBrilloCielo;
 
     // Opcional (tecla Y): el HALO DEL SOL, en lineal (es luz: el resplandor se
     // suma; el disco tapa con el tono del sol). En los modos "completo" y

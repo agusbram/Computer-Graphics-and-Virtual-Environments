@@ -24,6 +24,7 @@ UniformsIluminacion buscar_uniforms_iluminacion(const Shader& programa,
     u.blinn_phong   = programa.loc("uBlinnPhong", false);
     u.gamma         = programa.loc("uGamma", false);         // P09, Parte 5 (los tres lo usan)
     u.halo          = programa.loc("uHalo", false);          // P09, opcional (los tres: la bruma)
+    u.brillo_cielo  = programa.loc("uBrilloCielo", false);   // P09, día/noche paso 2 (solo el fondo)
 
     // Informe: cuántos usa este programa y cuáles no. Reemplaza al aviso de
     // loc(): sirve para notar un nombre mal escrito sin repetir un aviso por
@@ -33,7 +34,7 @@ UniformsIluminacion buscar_uniforms_iluminacion(const Shader& programa,
         {"uOjo", u.ojo}, {"uNieblaColor", u.niebla_color},
         {"uVisibilidad", u.visibilidad},
         {"uModoSuelo", u.modo_suelo}, {"uBlinnPhong", u.blinn_phong},
-        {"uGamma", u.gamma}, {"uHalo", u.halo}};
+        {"uGamma", u.gamma}, {"uHalo", u.halo}, {"uBrilloCielo", u.brillo_cielo}};
     int usados = 0;
     std::string faltan;
     for (const auto& [n, ubicacion] : todos) {
@@ -67,4 +68,5 @@ void enviar_iluminacion(const Shader& programa, const UniformsIluminacion& u,
     programa.set_uniform(u.blinn_phong, luz.blinn_phong);
     programa.set_uniform(u.gamma, luz.gamma);             // P09, Parte 5
     programa.set_uniform(u.halo, luz.halo);               // P09, opcional (halo del sol)
+    programa.set_uniform(u.brillo_cielo, luz.brillo_cielo);   // P09, día/noche paso 2
 }

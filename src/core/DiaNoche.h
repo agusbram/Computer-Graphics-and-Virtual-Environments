@@ -11,8 +11,8 @@
 //
 // Este módulo es el RELOJ del ciclo y las cuentas que salen de la hora. Se
 // hace en 4 pasos (ver Practico09-Decisiones.md):
-//   1. el sol que se mueve: reloj, recorrido, color y apagado   <- ESTE
-//   2. la noche: cielo, niebla y ambiente más oscuros, y la luna;
+//   1. el sol que se mueve: reloj, recorrido, color y apagado    ✔
+//   2. la noche: cielo, niebla y ambiente más oscuros, y la luna ✔ <- el último agregado
 //   3. el tinte del cielo en el crepúsculo;
 //   4. las estrellas.
 //
@@ -43,6 +43,21 @@
 //       avanza en cada cuadro y copia lo que sale (la dirección y el color del
 //       sol) a la luz de la escena (struct Iluminacion). Las cuentas se pueden
 //       probar sin abrir una ventana: tests/main_test_dia_noche.cpp.
+//
+// La del paso 2:
+//   28. LA NOCHE. Dos cosas, las dos según la elevación del sol:
+//       - el BRILLO DEL CIELO (brillo_cielo): cuánto queda de la luz del cielo
+//         de día. 1 con el sol a 6° o más; baja en el crepúsculo; desde -12°
+//         (noche cerrada) queda en un mínimo de ~4 %, azulado. main multiplica
+//         por él al cielo (fondo.fs), a la niebla y a la luz ambiente: los tres
+//         son luz del cielo.
+//       - la LUNA LLENA, del lado opuesto al sol: de noche ES la luz directa
+//         (la misma luz direccional que de día es el sol), débil (~8 % del sol
+//         de mediodía) y azulada. Una luna llena está siempre opuesta al sol:
+//         cuando el sol está arriba ella está abajo, y al revés. Por eso alcanza
+//         con UNA luz: la que esté arriba (luz_directa). El halo del cielo
+//         (fondo.fs), que dibuja un disco en la dirección de esa luz, dibuja la
+//         luna sin cambios.
 // -----------------------------------------------------------------------------
 
 #pragma once
@@ -50,6 +65,15 @@
 #include <string>        // std::string: la hora como texto ("16:00")
 
 #include <glm/glm.hpp>   // glm::vec3, mat3: direcciones, colores y el giro del sol
+
+// Paso 2 (decisión 28): la LUZ DIRECTA de la escena en un momento del día: el
+// sol o la luna. Es lo que main copia en Iluminacion::sol_dir y sol_color (los
+// uniforms uSolDir y uSolColor siguen llamándose "sol": de noche llevan la luna).
+struct LuzDirecta {
+    glm::vec3 direccion {0.0f, 0.0f, 1.0f};   // HACIA el astro: mundo, Z arriba, unitaria
+    glm::vec3 color {0.0f};                   // lineal (proporción de luz); (0, 0, 0) = no ilumina
+    bool      es_luna {false};                // true: es la luz de la luna (de noche)
+};
 
 class DiaNoche {
 public:
@@ -89,6 +113,27 @@ public:
     // apagado. Es LINEAL (una proporción de luz), como Iluminacion::sol_color.
     glm::vec3 color_sol(const glm::vec3& color_mediodia) const;
 
+    // --- La noche (paso 2, decisión 28) ---------------------------------------
+    // La LUNA LLENA: del lado opuesto al sol. A medianoche, en el cenit.
+    glm::vec3 direccion_luna() const;              // HACIA la luna: -direccion_sol()
+    float     elevacion_luna() const;              // grados: -elevacion_sol()
+    // El color de la luz de la luna que llega al suelo: una fracción azulada
+    // (~8 %) del sol de mediodía, atenuada por el aire igual que el sol (sale
+    // rojiza). Se enciende recién cuando el sol terminó de apagarse: es 0
+    // mientras el sol está a -1° o más arriba (ver encendido_luna).
+    glm::vec3 color_luna(const glm::vec3& color_mediodia) const;
+    // true cuando la luz directa es la de la luna: el sol a -1° o más abajo
+    // (su disco ya se hundió entero y su luz es 0).
+    bool      luz_de_luna() const;
+    // LA luz directa de la escena: el sol mientras está encendido; la luna
+    // después. En el cambio (sol a -1°) las dos valen 0: la dirección salta al
+    // lado opuesto sin que se note (no ilumina nada).
+    LuzDirecta luz_directa(const glm::vec3& color_mediodia) const;
+    // Cuánto queda de la luz del CIELO de día, por canal: (1, 1, 1) con el sol
+    // alto, ~4 % azulado de noche. main multiplica por esto al cielo, a la
+    // niebla y a la luz ambiente. Ver la función libre brillo_cielo().
+    glm::vec3 brillo_cielo() const;
+
 private:
     glm::vec3 eje_;              // eje de giro: horizontal, perpendicular al plano del recorrido
     glm::vec3 salida_;           // hacia el sol a las 6:00: en el horizonte, del lado opuesto al pintado
@@ -113,6 +158,18 @@ glm::vec3 transmitancia_aire(float elevacion_grados);
 // el disco (2° de diámetro) se hunde en el horizonte (centro entre +1° y -1°),
 // baja suave con smoothstep.
 float encendido_sol(float elevacion_grados);
+
+// --- Funciones libres: la noche (paso 2, decisión 28) -------------------------
+// OJO: las dos reciben la elevación del SOL (de eso depende cuán de noche es).
+
+// BRILLO DEL CIELO: (1, 1, 1) con el sol a 6° o más; baja en el crepúsculo
+// (0,75 en la puesta, ~0,29 a -6°) y desde -12° queda en el mínimo de la
+// noche, ~4 % y azulado.
+glm::vec3 brillo_cielo(float elevacion_sol_grados);
+
+// Cuánto de la luna está encendida: 0 mientras el sol está a -1° o más arriba
+// (todavía ilumina el sol); sube suave hasta 1 con el sol a -3°.
+float encendido_luna(float elevacion_sol_grados);
 
 // La hora de un reloj de 24 h como texto "hh:mm" ("16:00").
 std::string hora_texto(float hora);

@@ -1,8 +1,8 @@
 // -----------------------------------------------------------------------------
 // main.cpp — la aplicación (Prácticos 04 a 09)
 //
-// Lo nuevo del Práctico 09, opcional — el CICLO DÍA/NOCHE (paso 1 de 4: el sol
-// que se mueve; módulo DiaNoche, decisiones 25 a 31):
+// Lo nuevo del Práctico 09, opcional — el CICLO DÍA/NOCHE (pasos 1 y 2 de 4;
+// módulo DiaNoche, decisiones 25 a 31):
 //   1. La HORA es un ángulo (0° sale, 90° mediodía, 180° se pone): el sol gira
 //      alrededor de un eje HORIZONTAL, por un recorrido que pasa por el sol
 //      pintado del cubemap (a las 16:00, la hora con la que arranca).
@@ -11,7 +11,11 @@
 //   3. Teclas: D = reloj (detenido / normal: un día en 2 min / rápido: 30 s),
 //      O/P = atrasar/adelantar la hora 20 min (en la Parte 2 bajaban/subían el
 //      sol), H = la hora del sol pintado. La hora se ve en el título.
-//   (Siguen: la noche, el tinte del crepúsculo y las estrellas.)
+//   4. Paso 2, LA NOCHE (decisión 28): el BRILLO DEL CIELO (1 de día, ~4 %
+//      azulado de noche, con el crepúsculo entre +6° y -12°) multiplica al
+//      cielo (fondo.fs), a la niebla y a la luz ambiente (acá); y de noche la
+//      luz directa es la LUNA LLENA, opuesta al sol (~8 %, azulada).
+//   (Siguen: el tinte del crepúsculo y las estrellas.)
 //
 // Lo nuevo del Práctico 09, opcional — el HALO DEL SOL:
 //   1. En el cielo, un disco de 2° (el sol real mide 0,53°) y un resplandor
@@ -183,7 +187,8 @@ static constexpr float kPasoAltura = 10.0f;   // u (= 100 m) por pulsación
 // del horizonte: Phong no tiene sombras y el sol iluminaría desde abajo. Desde
 // el ciclo día/noche (opcional) mueven la HORA: 5° del recorrido = 20 minutos,
 // sin topes (después de las 23:40 vienen las 0:00). Ya puede pasar debajo del
-// horizonte porque de noche se APAGA (DiaNoche::color_sol).
+// horizonte porque de noche se APAGA (DiaNoche::color_sol); desde el paso 2,
+// de noche ilumina la luna, que está arriba (DiaNoche::luz_directa).
 static constexpr float kPasoSol = 5.0f;   // grados del recorrido por pulsación (= 20 min)
 
 // Variables globales para guardar el último error reportado por GLFW
@@ -226,16 +231,31 @@ struct AppContext {
 
 // P09 (día/noche): la hora y la altura del sol en una línea, para la consola
 // (teclas D, O/P y H). Por ejemplo: "15:40, sol a 24.8 grados".
+// Paso 2: más qué luz ilumina (el sol o la luna) y cuánto queda del brillo
+// del cielo, cuando ya no está entero. Por ejemplo:
+//   "18:20, sol a -5.2 grados (de noche: ilumina la luna, a 5.2 grados); cielo al 37 %"
 static std::string describir_sol(const DiaNoche& dia)
 {
-    // round(x·10)/10: se muestra con un decimal, 24.8 y no 24.8047.
-    const float e = std::round(dia.elevacion_sol() * 10.0f) / 10.0f;
+    // round(x·10)/10: se muestra con un decimal, 24.8 y no 24.8047. Los
+    // tramos se eligen con la elevación SIN redondear (la que usa DiaNoche).
+    const float elev = dia.elevacion_sol();
+    const float e    = std::round(elev * 10.0f) / 10.0f;
     std::ostringstream texto;
     texto << hora_texto(dia.hora()) << ", sol a " << e << " grados";
-    if (e <= -1.0f) {
-        texto << " (de noche: apagado)";
-    } else if (e < 1.0f) {
-        texto << " (apagandose: el disco cruza el horizonte)";
+    if (dia.luz_de_luna()) {
+        // El sol ya se apagó: ilumina la luna, a la misma altura del otro
+        // lado. Entre -1° y -3° todavía se está encendiendo (sale o se pone).
+        texto << " (de noche: ilumina la luna, a " << -e << " grados"
+              << (elev > -3.0f ? ", que se esta encendiendo o apagando)" : ")");
+    } else if (elev < 1.0f) {
+        texto << " (el disco cruza el horizonte: el sol se apaga o se enciende)";
+    }
+    // El brillo del cielo, como el promedio de los tres canales en %. Solo si
+    // ya no está entero (con el sol a 6° o más arriba vale 100 %).
+    const glm::vec3 b = dia.brillo_cielo();
+    const long cielo  = std::lround((b.r + b.g + b.b) / 3.0f * 100.0f);
+    if (cielo < 100) {
+        texto << "; cielo al " << cielo << " %";
     }
     return texto.str();
 }
@@ -626,11 +646,17 @@ int main()
                 // P09 (opcional): el halo del sol.
                 std::cout << "halo     : disco de 2 grados + resplandor en la direccion de la luz; "
                           << "bruma mas clara hacia el sol; Y cambia el modo" << std::endl;
-                // P09 (opcional): el ciclo día/noche (paso 1: el sol que se mueve).
+                // P09 (opcional): el ciclo día/noche (paso 1: el sol que se
+                // mueve; paso 2: la noche).
                 std::cout << "dia/noche: el sol gira alrededor de un eje horizontal (sale 06:00, "
                           << "mediodia 12:00, se pone 18:00) y pasa por el pintado a las "
                           << hora_texto(dia.hora_pintado()) << "; color segun el aire que cruza, "
                           << "apagado de noche; reloj detenido (D)" << std::endl;
+                const glm::vec3 piso = brillo_cielo(-90.0f);   // el mínimo de la noche
+                std::cout << "noche    : cielo, niebla y ambiente al 100 % con el sol a 6 grados o mas, "
+                          << "al " << std::lround((piso.r + piso.g + piso.b) / 3.0f * 100.0f)
+                          << " % (azulado) desde -12 grados; de noche ilumina la luna llena, "
+                          << "opuesta al sol (sale 18:00, cenit 00:00)" << std::endl;
             }
 
             // --- Luz y niebla de la escena (Práctico 09, Partes 1 a 5) ------
@@ -648,9 +674,14 @@ int main()
             //   sol_color       arranca en el sol PINTADO). El color es el de
             //                   mediodía (sol_mediodia, abajo) atenuado por el
             //                   aire, y apagado de noche (opcional día/noche);
+            //                   desde el paso 2, de noche son los de la LUNA;
+            //   ambiente,    -> el brillo del cielo según la hora (día/noche,
+            //   brillo_cielo    paso 2): el ambiente es el de día
+            //                   (ambiente_dia, abajo) multiplicado por él;
             //   modo_suelo   -> tecla B;
             //   niebla_color -> teclas K (cielo activo) y J (gris); en lineal
-            //                   si la gamma está activa (Parte 5);
+            //                   si la gamma está activa (Parte 5); por el
+            //                   brillo del cielo (día/noche, paso 2);
             //   visibilidad  -> tecla N (niebla on/off);
             //   gamma        -> tecla C (corrección gamma, Parte 5);
             //   halo         -> tecla Y (halo del sol, opcional).
@@ -662,6 +693,10 @@ int main()
             // solo lugar. En cada cuadro, DiaNoche lo atenúa según la altura
             // del sol y el resultado va a luz.sol_color.
             const glm::vec3 sol_mediodia = luz.sol_color;
+            // P09 (día/noche, paso 2): lo mismo con la luz AMBIENTE. El 0,1 de
+            // Iluminacion es el de DÍA; en cada cuadro se multiplica por el
+            // brillo del cielo y el resultado va a luz.ambiente.
+            const glm::vec3 ambiente_dia = luz.ambiente;
 
             // 4) Decisión 1: la GPU ya tiene su copia -> se libera la de la CPU
             //    (el cubemap solo son ~19 MB en RGBA). Las referencias img_* y
@@ -797,9 +832,11 @@ int main()
                     static double ult_titulo = -1.0;    // instante del último cambio
                     const char* relojes[3] = {"reloj detenido (D)", "reloj normal: un día en 2 min",
                                               "reloj rápido: un día en 30 s"};
+                    // Paso 2: de noche, "(luna)": la luz directa es la de la luna.
                     const std::string titulo =
                         std::string(kWindowTitle) + "  |  " + hora_texto(dia.hora()) + ", sol a "
-                        + std::to_string(static_cast<int>(std::lround(dia.elevacion_sol()))) + "°  |  "
+                        + std::to_string(static_cast<int>(std::lround(dia.elevacion_sol()))) + "°"
+                        + (dia.luz_de_luna() ? " (luna)" : "") + "  |  "
                         + relojes[static_cast<int>(dia.reloj())];
                     if (titulo != titulo_actual && ahora - ult_titulo >= 0.1) {
                         glfwSetWindowTitle(window, titulo.c_str());   // UTF-8 (por eso puede ir "°")
@@ -944,6 +981,19 @@ int main()
                 // píxeles del cubemap y el gris se eligió a ojo.
                 const glm::vec3 niebla_srgb =
                     (ctx.modo_niebla == 1) ? kNieblaGris : fondo.color_horizonte();
+                // P09 (día/noche, paso 2): el BRILLO DEL CIELO según la altura
+                // del sol (decisión 28): (1, 1, 1) de día, ~4 % azulado de
+                // noche. La luz del cielo está en tres lugares y los tres se
+                // oscurecen JUNTOS, con el MISMO valor:
+                //   - el cielo que se ve: lo multiplica fondo.fs (uBrilloCielo);
+                //   - la niebla y la luz ambiente: se multiplican acá, abajo.
+                // Si la niebla no bajara con el cielo, de noche el suelo
+                // lejano y el horizonte quedarían claros: una franja como la
+                // de la niebla gris (J). Si bajara el cielo y no el ambiente,
+                // las caras en sombra se verían como de día.
+                const glm::vec3 brillo = dia.brillo_cielo();
+                luz.brillo_cielo = brillo;
+                luz.ambiente     = ambiente_dia * brillo;
                 // P09 (Parte 5): CORRECCIÓN GAMMA (tecla C). Los shaders
                 // mezclan la niebla en LINEAL (aplicar_niebla y el cielo de
                 // fondo.fs usan uNieblaColor tal cual), así que con la
@@ -952,17 +1002,23 @@ int main()
                 // convirtiera, el terreno lejano llegaría a un color más claro
                 // que el cielo y volvería la franja sobre el horizonte (es
                 // una verificación de la guía).
+                // Día/noche (paso 2): DESPUÉS de pasarlo a lineal, por el
+                // brillo del cielo; la luz se multiplica en lineal, igual que
+                // el cielo en fondo.fs (con la gamma apagada, los dos
+                // multiplican el sRGB: también coinciden).
                 luz.gamma        = ctx.gamma ? 1 : 0;
-                luz.niebla_color = ctx.gamma ? glm::pow(niebla_srgb, glm::vec3(kGamma))
-                                             : niebla_srgb;
+                luz.niebla_color = (ctx.gamma ? glm::pow(niebla_srgb, glm::vec3(kGamma))
+                                              : niebla_srgb) * brillo;
                 // visibilidad = 0 es la señal de "niebla apagada" (tecla N): el
                 // código común no aplica niebla si uVisibilidad <= 0 (y el
                 // fondo no mezcla el cielo).
                 luz.visibilidad = ctx.niebla ? kVisibilidad : 0.0f;
-                // El color de BORRADO va en sRGB (el de antes de convertir):
-                // glClear lo escribe DIRECTO en la pantalla, sin pasar por
-                // ningún shader (y sin a_srgb).
-                const glm::vec3 color_niebla = niebla_srgb;
+                // El color de BORRADO va en sRGB: glClear lo escribe DIRECTO en
+                // la pantalla, sin pasar por ningún shader (y sin a_srgb). Es
+                // el de la niebla ya oscurecido, vuelto a sRGB si estaba en
+                // lineal (hasta el paso 2 era niebla_srgb tal cual).
+                const glm::vec3 color_niebla =
+                    ctx.gamma ? glm::pow(luz.niebla_color, glm::vec3(1.0f / kGamma)) : luz.niebla_color;
 
                 // P09: el SOL. Desde el ciclo día/noche (opcional) lo da el
                 // RELOJ DEL DÍA:
@@ -976,8 +1032,14 @@ int main()
                 // no se mueve (es parte de la imagen) y hay dos soles.
                 // (En la Parte 2 la dirección salía de sol_con_elevacion(): el
                 // acimut del pintado y la elevación de O/P, entre 0° y 90°.)
-                luz.sol_dir    = dia.direccion_sol();
-                luz.sol_color  = dia.color_sol(sol_mediodia);
+                // Paso 2 (decisión 28): DE NOCHE la luz directa es la LUNA
+                // llena, opuesta al sol, débil y azulada. Es la MISMA luz
+                // direccional (sol_dir / sol_color): luz_directa() devuelve el
+                // astro que está arriba. El cambio pasa con el sol a -1°, con
+                // las dos luces en 0 (la luna se enciende recién ahí).
+                const LuzDirecta astro = dia.luz_directa(sol_mediodia);
+                luz.sol_dir    = astro.direccion;
+                luz.sol_color  = astro.color;
                 luz.modo_suelo = ctx.modo_suelo;   // B: verificación de la luz del suelo
                 luz.blinn_phong = ctx.blinn_phong ? 1 : 0;   // R: modelo del brillo (P09, Parte 3)
                 luz.halo        = ctx.modo_halo;             // Y: halo del sol (P09, opcional)

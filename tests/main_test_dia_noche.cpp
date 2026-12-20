@@ -15,6 +15,11 @@
 //      sol baja, el azul cae más que el verde y el verde más que el rojo; y
 //      debajo del horizonte el sol se apaga (suave entre +1° y -1°).
 //   4. La hora como texto: "16:00", "00:00", "23:59".
+// Y el paso 2:
+//   5. La NOCHE (decisión 28): el brillo del cielo vale 1 de día y ~4 %
+//      azulado de noche, y baja sin saltos en el medio; la luna está opuesta
+//      al sol, es la luz directa de noche (~8 %, azulada) y el cambio de sol a
+//      luna pasa con las dos luces en 0.
 //
 // Compilar y correr (desde la raíz del proyecto; es UNA sola línea):
 //   g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
@@ -24,9 +29,10 @@
 #include <cstdlib>     // EXIT_SUCCESS, EXIT_FAILURE
 #include <iostream>    // std::cout
 
-#include <glm/glm.hpp> // glm::vec3, length, dot, normalize, radians
+#include <glm/glm.hpp> // glm::vec3, length, dot, normalize, radians, lessThanEqual, all
 
-#include "core/DiaNoche.h"   // DiaNoche, masa_de_aire, transmitancia_aire, encendido_sol, hora_texto
+#include "core/DiaNoche.h"   // DiaNoche, LuzDirecta, masa_de_aire, transmitancia_aire, encendido_sol,
+                             // hora_texto, brillo_cielo, encendido_luna
 
 static int fallas = 0;
 
@@ -143,6 +149,61 @@ int main()
     verificar(hora_texto(16.0130f) == "16:00", "16,013 h -> 16:00 (no redondea para arriba)");
     verificar(hora_texto(23.9999f) == "23:59", "23,9999 h -> 23:59 (nunca 24:00)");
     verificar(hora_texto(0.5f) == "00:30", "0,5 h -> 00:30");
+
+    // -------------------------------------------------------------------------
+    std::cout << "5. La noche (decision 28)" << std::endl;
+    verificar(brillo_cielo(6.0f) == glm::vec3(1.0f) && brillo_cielo(45.0f) == glm::vec3(1.0f),
+              "de dia (sol a 6 grados o mas) el cielo esta entero");
+    const glm::vec3 piso = brillo_cielo(-12.0f);
+    verificar(brillo_cielo(-40.0f) == piso && brillo_cielo(-90.0f) == piso,
+              "desde -12 grados, el minimo (noche cerrada)");
+    const float media_piso = (piso.r + piso.g + piso.b) / 3.0f;
+    verificar(media_piso > 0.03f && media_piso < 0.05f && piso.r < piso.g && piso.g < piso.b,
+              "el minimo es ~4 % y azulado (mas azul que verde, mas verde que rojo)");
+    verificar(cerca(brillo_cielo(0.0f).g, 0.75f, 0.01f), "en la puesta (0 grados) queda ~75 %");
+    bool baja_sin_saltos = true;
+    glm::vec3 anterior = brillo_cielo(8.0f);
+    for (float e = 7.9f; e > -14.0f; e -= 0.1f) {
+        const glm::vec3 b = brillo_cielo(e);
+        // nunca aclara al bajar el sol, y entre 0,1 grado y el siguiente cambia poco
+        baja_sin_saltos = baja_sin_saltos && glm::all(glm::lessThanEqual(b, anterior))
+                          && glm::length(anterior - b) < 0.02f;
+        anterior = b;
+    }
+    verificar(baja_sin_saltos, "al bajar el sol, el cielo se oscurece sin saltos y sin volver a aclarar");
+
+    DiaNoche noche(pintado);
+    verificar(!noche.luz_de_luna() && noche.luz_directa(mediodia).color == noche.color_sol(mediodia)
+                  && noche.luz_directa(mediodia).direccion == noche.direccion_sol(),
+              "a las 16:00 la luz directa es el sol");
+    verificar(cerca(noche.direccion_luna(), -noche.direccion_sol(), 1.0e-6f)
+                  && cerca(noche.elevacion_luna(), -noche.elevacion_sol(), 1.0e-4f),
+              "la luna llena esta del lado opuesto al sol");
+    noche.mover(270.0f - noche.angulo());   // medianoche: el sol en el nadir
+    const LuzDirecta medianoche = noche.luz_directa(mediodia);
+    verificar(medianoche.es_luna && cerca(medianoche.direccion, Z, 1.0e-4f),
+              "a medianoche la luz directa es la luna, en el cenit");
+    const glm::vec3 relativa = medianoche.color / mediodia;   // la luna sobre el sol de mediodia
+    const float media_luna = (relativa.r + relativa.g + relativa.b) / 3.0f;
+    verificar(media_luna > 0.07f && media_luna < 0.09f && relativa.r < relativa.g && relativa.g < relativa.b,
+              "la luna en el cenit: ~8 % del sol de mediodia, azulada");
+
+    // El cambio de sol a luna: del lado del pintado, despues de las 18:00, una
+    // elevacion -x se alcanza a 180 + x grados.
+    noche.mover(180.9f - noche.angulo());   // sol a -0,9 grados: todavia es el sol
+    const LuzDirecta antes = noche.luz_directa(mediodia);
+    noche.mover(181.1f - noche.angulo());   // sol a -1,1 grados: ya es la luna
+    const LuzDirecta despues = noche.luz_directa(mediodia);
+    verificar(!antes.es_luna && despues.es_luna, "el cambio de sol a luna es con el sol a -1 grado");
+    verificar(glm::length(antes.color) < 0.002f && glm::length(despues.color) < 0.002f,
+              "en el cambio las dos luces valen casi 0 (no se nota el salto de direccion)");
+    noche.mover(183.5f - noche.angulo());   // sol a -3,5 grados: luna entera, a +3,5 grados
+    const LuzDirecta saliendo = noche.luz_directa(mediodia);
+    verificar(saliendo.es_luna && saliendo.color.r > saliendo.color.b,
+              "la luna recien salida es rojiza (cruza mucho aire, como el sol)");
+    verificar(cerca(encendido_luna(-1.0f), 0.0f, 1.0e-6f) && cerca(encendido_luna(-3.0f), 1.0f, 1.0e-6f)
+                  && cerca(encendido_luna(-2.0f), 0.5f, 1.0e-6f) && cerca(encendido_luna(5.0f), 0.0f, 1.0e-6f),
+              "encendido de la luna: 0 con el sol a -1 grado, 0,5 a -2, 1 a -3");
 
     std::cout << (fallas == 0 ? "TODO OK" : "HAY FALLAS") << " (" << fallas << " fallas)" << std::endl;
     return fallas == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
