@@ -13,8 +13,8 @@
 // hace en 4 pasos (ver Practico09-Decisiones.md):
 //   1. el sol que se mueve: reloj, recorrido, color y apagado    ✔
 //   2. la noche: cielo, niebla y ambiente más oscuros, y la luna ✔
-//   3. el tinte del cielo en el crepúsculo                       ✔ <- el último agregado
-//   4. las estrellas.
+//   3. el tinte del cielo en el crepúsculo                       ✔
+//   4. las estrellas                                             ✔ <- el último agregado
 //
 // LA HORA ES UN ÁNGULO: cuánto giró el sol desde que salió.
 //     0° = sale (6:00)            90° = mediodía (12:00)
@@ -72,6 +72,17 @@
 //   Este módulo da solo CUÁNTO se mezcla según la hora: peso_crepusculo().
 //   Los colores son del cielo (Skybox) y la mezcla la hacen fondo.fs (el
 //   cielo) y main (la niebla).
+//
+// Las del paso 4 (las ESTRELLAS; la 30 dice cómo: procedurales en fondo.fs,
+// que aparecen al oscurecer y giran con el sol):
+//   38. APARECEN entre el sol a -6° (fin del crepúsculo civil: se ven las
+//       primeras) y -12° (noche cerrada: todas). Ver peso_estrellas(). Así
+//       arrancan cuando el naranja del crepúsculo ya se está yendo.
+//   GIRAN CON EL SOL (decisión 30): están pegadas a una esfera que gira con
+//   la MISMA rotacion() que el sol. Para dibujarlas, fondo.fs tiene que
+//   "deshacer" ese giro: ver giro_estrellas().
+//   (35 a 37 y 39, cómo se reparten, su brillo, su color y las nubes, son del
+//   shader, fondo.fs; 40, sin titileo; 41, la tecla Z, está en main.)
 // -----------------------------------------------------------------------------
 
 #pragma once
@@ -118,8 +129,13 @@ public:
     float     hora_pintado() const;                // la hora a la que el sol pasa por el pintado
     glm::vec3 eje() const { return eje_; }         // el eje de giro: horizontal, unitario
     // El GIRO del sol desde la salida: angulo_ grados alrededor de eje_. (El
-    // paso 4 lo va a usar también para que las estrellas giren con el sol.)
+    // paso 4 lo usa también para que las estrellas giren con el sol: ver
+    // giro_estrellas().)
     glm::mat3 rotacion() const;
+    // Paso 4: el giro AL REVÉS (la inversa de rotacion()). Lleva una dirección
+    // del MUNDO (hacia dónde mira un píxel del cielo) a la dirección en el
+    // "mapa de estrellas" fijo, que es el cielo de las 6:00. Ver el .cpp.
+    glm::mat3 giro_estrellas() const;
     glm::vec3 direccion_sol() const;               // HACIA el sol: mundo, Z arriba, unitaria
     float     elevacion_sol() const;               // grados sobre el horizonte (negativa de noche)
     // El color del sol que llega al suelo: el de MEDIODÍA (`color_mediodia`;
@@ -153,6 +169,11 @@ public:
     // en [0; 0,8]: 0 de día y de noche, 0,8 entre la puesta y el sol a -4°.
     // Ver la función libre peso_crepusculo().
     float     peso_crepusculo() const;
+
+    // --- Las estrellas (paso 4, decisión 38) ------------------------------------
+    // Cuánto se ven, en [0; 1]: 0 con el sol a -6° o más arriba, 1 desde -12°.
+    // Ver la función libre peso_estrellas().
+    float     peso_estrellas() const;
 
 private:
     glm::vec3 eje_;              // eje de giro: horizontal, perpendicular al plano del recorrido
@@ -200,6 +221,14 @@ float encendido_luna(float elevacion_sol_grados);
 // en -12° (noche cerrada, la misma elevación en la que el cielo llega a su
 // mínimo). Vale lo mismo al amanecer: solo depende de la elevación.
 float peso_crepusculo(float elevacion_sol_grados);
+
+// --- Función libre: las estrellas (paso 4, decisión 38) ------------------------
+// También recibe la elevación del SOL.
+
+// PESO DE LAS ESTRELLAS: cuánto se ven. 0 con el sol a -6° o más arriba (el
+// cielo todavía está claro); sube con una curva en S hasta 1 con el sol a
+// -12° (noche cerrada) y se queda ahí. A -9°, 0,5. Igual al amanecer.
+float peso_estrellas(float elevacion_sol_grados);
 
 // La hora de un reloj de 24 h como texto "hh:mm" ("16:00").
 std::string hora_texto(float hora);

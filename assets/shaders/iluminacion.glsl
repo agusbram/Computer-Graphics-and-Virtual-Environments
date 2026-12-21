@@ -81,6 +81,20 @@ uniform vec3  uBrilloCielo;
 // peso, así que el terreno y el avión no lo necesitan.
 uniform float uCrepusculo;
 
+// Opcional "ciclo día/noche", paso 4 (las ESTRELLAS, decisiones 30 y 35 a 41).
+// Solo las usa fondo.fs: las estrellas están en el cielo y nada más (no
+// iluminan el suelo ni cambian la niebla).
+//   uEstrellas: cuánto se ven, 0 de día (sol a -6° o más arriba) y 1 desde
+//     -12° (DiaNoche::peso_estrellas, decisión 38); 0 siempre con la tecla Z
+//     apagada (decisión 41).
+//   uGiroEstrellas: el giro AL REVÉS del cielo (DiaNoche::giro_estrellas): lleva
+//     la dirección de un píxel, en MUNDO, a la dirección en el "mapa de
+//     estrellas" fijo (el cielo de las 6:00). Es una rotación: no cambia
+//     largos, la dirección sigue unitaria. Así las estrellas giran con el sol
+//     (decisión 30).
+uniform float uEstrellas;
+uniform mat3  uGiroEstrellas;
+
 // --- Material (Partes 2 y 3) ----------------------------------------------------
 // Coeficientes del modelo de Phong de UN objeto. Es un dato del OBJETO, no de
 // la escena: el suelo lo arma con su textura (iluminar_suelo, más abajo) y el

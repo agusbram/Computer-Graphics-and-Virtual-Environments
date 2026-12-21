@@ -100,6 +100,22 @@ constexpr float kCrepPlenoHasta = -4.0f;    // grados: ...hasta acá
 // nubes desaparecerían un rato; con el 80 % se siguen viendo, teñidas.
 constexpr float kCrepMaximo = 0.8f;
 
+// --- Decisión 38: las estrellas (paso 4) ---------------------------------------
+// CUÁNDO aparecen, según la elevación del SOL (grados). En la realidad el
+// crepúsculo se divide en tres tramos, según cuánto bajó el sol:
+//   civil (0° a -6°), náutico (-6° a -12°) y astronómico (-12° a -18°).
+// Las estrellas más brillantes se empiezan a ver al terminar el CIVIL (-6°) y
+// todas recién al terminar el astronómico (-18°). En esta escena la noche
+// cerrada es -12° (kCieloNoche: ahí el cielo llega a su mínimo), así que las
+// estrellas aparecen en el tramo NÁUTICO, con una curva en S:
+//   -6°  : todavía 0 (el cielo está claro y el crepúsculo, a medio apagar);
+//   -9°  : 0,5;
+//   -12° : 1, todas, con el cielo ya en su mínimo.
+// El brillo de CADA estrella (unas más, otras menos) es del shader (decisión
+// 36): esto es solo cuánto se ve el conjunto según la hora.
+constexpr float kEstrellasEmpiezan = -6.0f;   // grados: arriba de esto, sin estrellas
+                                              // (terminan en kCieloNoche, -12°: todas)
+
 } // namespace
 
 // =============================================================================
@@ -185,6 +201,20 @@ float peso_crepusculo(float elevacion_sol_grados)
     const float sube = glm::smoothstep(kCrepEmpieza, kCrepPleno, elevacion_sol_grados);
     const float baja = glm::smoothstep(kCieloNoche, kCrepPlenoHasta, elevacion_sol_grados);
     return kCrepMaximo * sube * baja;
+}
+
+// =============================================================================
+// Las estrellas (paso 4, decisión 38)
+// =============================================================================
+
+float peso_estrellas(float elevacion_sol_grados)
+{
+    // Una sola curva en S, con los bordes al revés (como encendido_luna):
+    // 0 con el sol a -6° y más arriba, 1 con el sol a -12° y más abajo.
+    // Ejemplos:  -6° -> 0     -7,5° -> 0,16     -9° -> 0,5     -12° -> 1
+    // Comparado con el crepúsculo: a -8° el tinte está en 0,4 (se va) y las
+    // estrellas en 0,26 (llegan). Se cruzan sin pisarse.
+    return glm::smoothstep(kEstrellasEmpiezan, kCieloNoche, elevacion_sol_grados);
 }
 
 std::string hora_texto(float hora)
@@ -294,6 +324,26 @@ glm::mat3 DiaNoche::rotacion() const
     return glm::mat3(glm::rotate(glm::mat4(1.0f), glm::radians(angulo_), eje_));
 }
 
+glm::mat3 DiaNoche::giro_estrellas() const
+{
+    // LAS ESTRELLAS GIRAN CON EL SOL (decisión 30). La idea: hay un "mapa de
+    // estrellas" FIJO, que es el cielo tal como está a las 6:00 (ángulo 0,
+    // sin girar). A otra hora, todo ese cielo giró rotacion(), igual que el
+    // sol: una estrella que en el mapa está en la dirección s, ahora se ve en
+    //     d = rotacion() · s.
+    // fondo.fs hace la pregunta AL REVÉS: "este píxel mira en la dirección d;
+    // ¿qué parte del mapa cae ahí?". Hay que deshacer el giro:
+    //     s = rotacion()⁻¹ · d.
+    // La inversa de una ROTACIÓN es su TRASPUESTA (sus columnas son unitarias
+    // y perpendiculares entre sí): más barata y exacta que glm::inverse.
+    // Ejemplo: al mediodía (90°) el sol está en el cenit; giro_estrellas() ·
+    // (0, 0, 1) da `salida_`, que es donde está el sol en el mapa (siempre en
+    // el mismo lugar: el sol no se mueve respecto de las estrellas, decisión 30).
+    // Se calcula acá, en la CPU, una vez por cuadro: el shader recibe la matriz
+    // lista y no hace la traspuesta en cada píxel.
+    return glm::transpose(rotacion());
+}
+
 glm::vec3 DiaNoche::direccion_sol() const
 {
     // La dirección de la salida, girada lo que avanzó la hora. Queda unitaria
@@ -395,4 +445,14 @@ float DiaNoche::peso_crepusculo() const
     // Igual que brillo_cielo(): la función libre con la elevación de ahora (el
     // :: pide la función global y no este mismo método).
     return ::peso_crepusculo(elevacion_sol());
+}
+
+// =============================================================================
+// Las estrellas (paso 4)
+// =============================================================================
+
+float DiaNoche::peso_estrellas() const
+{
+    // Como peso_crepusculo(): la función libre con la elevación de ahora.
+    return ::peso_estrellas(elevacion_sol());
 }

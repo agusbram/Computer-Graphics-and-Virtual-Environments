@@ -29,7 +29,7 @@ Mejorar la apariencia de la escena con **iluminación** y **niebla**:
 | 4 | Niebla exponencial (también en el avión y el cielo) | ✔ hecha (25-nov) |
 | 5 | Corrección gamma (y reajuste de la luz y la niebla) | ✔ hecha (25-nov) |
 | Opcional 1 | Halo del sol (y la bruma que se aclara hacia el sol) | ✔ hecho (26-nov) |
-| Opcional 2 | Ciclo día/noche, en 4 pasos. Paso 1: el sol que se mueve (reloj, recorrido, color y apagado). Paso 2: la noche (cielo, niebla y ambiente más oscuros, y la luna). Paso 3: el tinte del crepúsculo | ✔ paso 1 (26-nov), paso 2 (27-nov) y paso 3 (20-dic); siguen las estrellas |
+| Opcional 2 | Ciclo día/noche, en 4 pasos. Paso 1: el sol que se mueve (reloj, recorrido, color y apagado). Paso 2: la noche (cielo, niebla y ambiente más oscuros, y la luna). Paso 3: el tinte del crepúsculo. Paso 4: las estrellas | ✔ los 4 pasos: 1 (26-nov), 2 (27-nov), 3 y 4 (20-dic) |
 | Opcional 3 | Curvatura de la Tierra | sigue |
 
 La **presentación de avance** es el viernes 27 de noviembre. El objetivo es llegar con las Partes 1 a 5.
@@ -99,7 +99,7 @@ Se eligieron todas las recomendadas. Se implementa en 4 pasos, probando cada uno
 | 27 | ¿Cómo cambian el color y la intensidad del sol? | **Con la misma ley que la niebla:** la luz que cruza el aire se atenúa como `e^(−τ·camino)`, con un τ por canal (dispersión de Rayleigh: más en el azul) y el camino por una capa de aire de 8 km sobre la Tierra esférica. Debajo del horizonte se **apaga**, suave mientras el disco se hunde (de +1° a −1°). | Salen solos el amarillo, el naranja, el rojo y la caída de intensidad, sin elegir colores a ojo. Consecuencia aceptada: a la hora del sol pintado el sol ya es apenas amarillo (al azul le falta un 20 %). Para que el disco del halo también se vea naranja, ahora se pinta con el **tono** del sol. Se descartaron una tabla de colores a mano y un solo `mix` de blanco a naranja. |
 | 28 | ¿Qué tan oscura es la noche? | Un **factor del cielo** según la elevación del sol (1 arriba de 6°, ~0,75 en la puesta, el mínimo desde −12°) que multiplica al cielo, a la niebla y a la luz ambiente. Mínimo ~4 %, azulado, **más una luna llena** del lado opuesto al sol: la misma luz direccional, débil (~8 % del sol) y azulada. | De noche se ve el relieve, no hay que tocar los shaders y el halo dibuja la luna solo. Se descartaron la noche sin luna (casi negra) y la noche negra. *(Paso 2, hecho el 27-nov. Al implementarlo: la luna se enciende recién cuando el sol terminó de apagarse, entre −1° y −3°, así la única luz cambia de dirección con las dos en 0. Del lado de los shaders cambió una sola línea, en `fondo.fs`: el cielo por el brillo.)* |
 | 29 | ¿Se tiñe el cielo al amanecer y al atardecer? | Además del halo y la bruma (que ya siguen al color del sol), un **degradé del crepúsculo**, armado como el del P08: naranja rosado en el horizonte y azul oscuro arriba. El cielo se mezcla hacia él con el sol cerca del horizonte, y la niebla toma el color del horizonte de esa mezcla (sin franja). | Es el "degradé para teñir el atardecer" de la decisión 14. *(Paso 3, hecho el 20-dic, con las decisiones 32 a 34. Al implementarlo: el peso de la mezcla va de 0 (sol a 10°) a su máximo entre 0° y −4°, y vuelve a 0 a −12°.)* |
-| 30 | ¿Estrellas? | **Procedurales en `fondo.fs`:** puntos de 1–2 px en una grilla de direcciones (una función *hash*), que aparecen al oscurecer, se funden con la niebla del horizonte y giran con el mismo eje que el sol. Sobre el cubemap, solo donde el cielo es azul. | Sin bajar ni convertir imágenes (un cubemap de estrellas de Poly Haven pedía convertir el HDRI y sacarle el paisaje). *(Paso 4.)* |
+| 30 | ¿Estrellas? | **Procedurales en `fondo.fs`:** puntos de 1–2 px en una grilla de direcciones (una función *hash*), que aparecen al oscurecer, se funden con la niebla del horizonte y giran con el mismo eje que el sol. Sobre el cubemap, solo donde el cielo es azul. | Sin bajar ni convertir imágenes (un cubemap de estrellas de Poly Haven pedía convertir el HDRI y sacarle el paisaje). *(Paso 4, con las decisiones 35 a 41. **Cambió** lo de las nubes (decisión 39): hay estrellas en todo el cielo y las nubes las atenúan hasta el 80 %.)* |
 | 31 | ¿Dónde va el código? | **Un módulo nuevo `DiaNoche`** (`src/core/DiaNoche.h/.cpp`): guarda la hora y la velocidad, y tiene funciones puras para la dirección y el color del sol. No depende de ningún otro módulo: `main` lo avanza en cada cuadro y copia el resultado a `luz`. | Es un "sistema" como los de `Arquitectura-Proyecto.md`, y las cuentas se prueban sin abrir una ventana (`tests/main_test_dia_noche.cpp`). Se descartó dejarlo en `main.cpp`, como el sol de la Parte 2. |
 
 ### Decisiones del paso 3, el crepúsculo (20-dic)
@@ -111,6 +111,20 @@ Son los puntos que la decisión 29 no fijaba. Se eligieron todas las recomendada
 | 32 | ¿El tinte rodea todo el horizonte o es más fuerte del lado del sol? | **Todo el horizonte por igual**: un solo color de horizonte, como dice la decisión 29. | La niebla sigue siendo **un solo color** calculado en la CPU, así que no hay franja por construcción. El lado del sol ya sale más naranja por la bruma del halo (decisión 23), que sigue al color del sol. Del lado opuesto queda rosado, que es lo que se ve en la realidad (el "cinturón de Venus"). Se descartó el tinte según la dirección: el color de la niebla tendría que pasar al shader común, como la bruma. |
 | 33 | ¿Hasta cuánto tapa el degradé del crepúsculo al cielo? | **80 %.** | Las nubes del cubemap se siguen viendo, teñidas: el cielo no "cambia de foto" en la puesta. Con el 100 %, en la puesta se vería solo el degradé liso, y las nubes desaparecerían y volverían a aparecer. |
 | 34 | ¿Tecla de verificación? | **`A`** (de "atardecer"): con / sin el tinte. | Como `Y` con el halo: muestra qué agrega. Sin el tinte, el atardecer es el del paso 2. |
+
+### Decisiones del paso 4, las estrellas (20-dic)
+
+Son los puntos que la decisión 30 no fijaba. La 39 **reemplaza** lo que la 30 decía de las nubes ("solo donde el cielo es azul"): el usuario pidió estrellas en todo el cielo y que las nubes las atenúen, sin taparlas del todo.
+
+| # | Pregunta | Decisión | Por qué |
+|---|---|---|---|
+| 35 | ¿Cómo se reparte la grilla de direcciones? | **Grilla 3D:** la dirección (unitaria) se multiplica por N y `floor()` da la celda (un "cubito"). Cada celda tiene una estrella o no, según un *hash* de la celda. | Las celdas tienen casi el mismo tamaño en todo el cielo. Se descartó la grilla de latitud y longitud: las celdas se achican hacia el polo y ahí se amontonarían las estrellas. |
+| 36 | ¿Cuántas y con qué brillo? | **Unas 2000 en todo el cielo**, con brillos distintos: la mayoría tenues y pocas brillantes (el brillo, una potencia de otro *hash*). | Es lo que se ve a simple vista en un cielo oscuro (~2500); con la cámara de 45° entran 100 o 200. La diferencia de brillos es la que hace que no parezca una textura de puntos. Se descartaron 500 iguales (pobre) y 6000 o más (de planetario, poco creíble con luna llena). |
+| 37 | ¿De qué color? | **Blancas, con un leve tinte al azar**: algunas apenas azuladas y otras apenas amarillentas. | Las estrellas calientes son azules y las frías, rojizas; un tinte leve se nota sin parecer luces de colores. Cuesta un *hash* más. |
+| 38 | ¿Cuándo aparecen? | **Entre el sol a −6° y a −12°**, con una curva en S: `DiaNoche::peso_estrellas()` (0 a −6°, 0,5 a −9°, 1 desde −12°). | −6° es el fin del crepúsculo civil (se ven las primeras) y −12° es la noche cerrada de esta escena (el cielo llega a su mínimo). Arrancan cuando el tinte del crepúsculo ya se está yendo: no se pisan. Es una función pura, probada en el test como el crepúsculo. |
+| 39 | ¿Y las nubes del cubemap? | **Estrellas en todo el cielo; las nubes las atenúan, hasta el 80 %.** Cuánta nube hay sale del color del cubemap: cuánto más azul que rojo es (`B − R`: cielo limpio ~49, bruma ~20, nube espesa ~2, en 0–255). `visibilidad = 1 − 0,8 · nube`. | Lo pidió el usuario: que se vean en todos lados y que las nubes tapen una parte, no todo. Una nube espesa deja un 20 % (las brillantes se adivinan), la bruma ~50 % y el cielo limpio, todo. Repite el criterio de la decisión 33 (máximo 80 %). Cerca del horizonte la foto es más pálida (bruma, `B − R` ≈ 28) y las estrellas se atenúan un poco, como en la realidad. Sobre el degradé (tecla `K`) no hay nubes: brillo completo. |
+| 40 | ¿Titilan? | **No**: brillo fijo. | Desde un avión en altura titilan poco. Y un titileo buscado se confundiría con el parpadeo por error al mover la cámara, que es justo lo que hay que evitar. Se puede agregar después. |
+| 41 | ¿Tecla de verificación? | **`Z`**: con / sin estrellas. | Como `Y` y `A`: muestra qué agrega. Era una de las teclas libres. |
 
 ---
 
@@ -1056,7 +1070,7 @@ Se hace en 4 pasos (decisiones 25 a 31), parando para probar cada uno:
 | 1 | El sol que se mueve: reloj, recorrido, color y apagado | 25, 26, 27 y 31 | ✔ (26-nov) |
 | 2 | La noche: cielo, niebla y ambiente más oscuros, y la luna | 28 | ✔ (27-nov) |
 | 3 | El tinte del cielo en el crepúsculo | 29, 32, 33 y 34 | ✔ (20-dic) |
-| 4 | Las estrellas | 30 | sigue |
+| 4 | Las estrellas | 30 y 35 a 41 | ✔ (20-dic) |
 
 Con los pasos 1 y 2 queda todo lo que pide la guía; el 3 y el 4 son los agregados de la decisión 14.
 
@@ -1292,7 +1306,7 @@ noche    : cielo, niebla y ambiente al 100 % con el sol a 6 grados o mas, al 4 %
 
 - **El sol pintado al anochecer.** Es una zona blanca saturada de la foto: a las 18:00 (cielo al 75 %) todavía se ve como una mancha clara, aunque el sol ya se puso. De noche queda como un grupo de nubes más claras. Es el mismo límite del halo: el cubemap es una foto de día.
 
-**Lo que faltaba (pasos 3 y 4):** al anochecer el cielo solo se **oscurecía**: no se teñía de naranja y rosado (lo agrega el paso 3, más abajo). Y de noche todavía no hay estrellas (paso 4).
+**Lo que faltaba (pasos 3 y 4):** al anochecer el cielo solo se **oscurecía**: no se teñía de naranja y rosado (lo agrega el paso 3, más abajo). Y de noche todavía no había estrellas (las agrega el paso 4, al final).
 
 ---
 
@@ -1475,7 +1489,194 @@ g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_n
 
 ---
 
+## Opcional 2, paso 4 — Las estrellas (decisiones 30 y 35 a 41)
+
+### Resumen de lo que se agregó (paso 4)
+
+| Pieza | Qué cambió |
+|---|---|
+| `src/core/DiaNoche.h/.cpp` | **Cuánto** se ven según la elevación del sol: la función libre `peso_estrellas(e)` y el método `peso_estrellas()` (decisión 38). Y `giro_estrellas()`: el giro del sol **al revés** (la traspuesta de `rotacion()`), para que giren con él. |
+| `Iluminacion.h/.cpp` | Dos campos nuevos: `estrellas` (uniform `uEstrellas`) y `giro_estrellas` (`uGiroEstrellas`, una `mat3`). Ahora son 14 uniforms. |
+| `iluminacion.glsl` | Declara `uEstrellas` y `uGiroEstrellas` (solo los usa el fondo). |
+| `fondo.fs` | La función `estrellas(d, cubo)`: genera las estrellas (grilla 3D + *hash*) y les aplica las nubes. Se **suman** al cielo después del brillo y antes del halo y de la niebla. |
+| `main.cpp` | En cada cuadro: el peso (0 con la tecla `Z` apagada) y el giro van a `luz`. Tecla **`Z`**. La consola informa las estrellas al arrancar y en cada `O`/`P` (`estrellas al 78 %`). |
+| `tests/main_test_dia_noche.cpp` | 6 verificaciones nuevas (61 en total): el peso de día, de noche, a mitad de camino y sin saltos; que el sol cae siempre en el mismo punto del mapa de estrellas, y que el giro al revés deshace el del sol. |
+
+No hay ninguna imagen nueva: las estrellas se **calculan** en el shader (decisión 30).
+
+### Cómo se generan: la grilla y el hash (decisiones 35 y 36)
+
+**La idea, con un ejemplo.** El cielo es una pelota de radio 40 (`EST_N`) metida en una grilla de cubitos de lado 1. Cada cubito que la pelota atraviesa es una **celda**, y cada celda tiene una estrella o ninguna. Para pintar un píxel que mira en la dirección `d`:
+
+1. `p = d · 40` es el punto de la pelota que se ve en ese píxel. Mirando al cenit, `p = (0, 0, 40)`.
+2. Para cada celda, una función ***hash*** da números "al azar" pero **fijos**: la misma celda da siempre los mismos. Con ellos se decide si hay estrella (probabilidad 0,11), dónde está dentro de la celda, cuánto brilla y de qué color. Así el cielo es siempre el mismo, sin guardar ninguna imagen.
+3. Si la estrella está cerca de `p` (a ~1 px), el píxel se pinta con su luz.
+
+| Valor | Cuánto | Por qué |
+|---|---|---|
+| `EST_N` | 40 | una celda mide 1/40 rad = **1,43°** (~18 px con la cámara de 45° en 600 px) |
+| `EST_PROB` | 0,11 | de las ~40 000 celdas que corta la pelota quedan ~18 000 que pueden tener estrella; el 11 % son **~2000** (decisión 36) |
+
+- **¿Por qué cubitos y no latitud y longitud? (decisión 35)** Con latitud y longitud las celdas se achican hacia los polos y ahí se amontonan las estrellas. Con los cubitos la densidad es casi pareja: medido con un programa aparte, cambia **~7 %** entre la dirección de un eje y una diagonal.
+- **El *hash*: PCG3D** (Jarzynski y Olano, 2020). Recibe los tres enteros de la celda y los mezcla con multiplicaciones, sumas y corrimientos de bits: la celda de al lado da un resultado totalmente distinto. Se eligió la versión con enteros y no la clásica `fract(sin(...))` de los ejemplos de *shaders*, porque esa depende de cómo calcula cada placa el seno de números grandes.
+- **La estrella "cae en su celda".** El lugar de la estrella es un punto al azar dentro del cubito, llevado a la pelota (`normalize · 40`). Si al llevarlo a la pelota se pasa a otra celda, esa celda queda sin estrella. Así cada estrella pertenece a **una** celda, la de su lugar en el cielo.
+- **Se miran 8 celdas, no una.** Si solo se mirara la celda del píxel, una estrella cerca del borde de su celda se vería **cortada**: sus píxeles de un lado caen en la celda vecina. Por eso se miran las 8 celdas que tocan un cubito de lado 1 centrado en `p`. La estrella más grande mide ~0,2 celdas (menos que medio cubito), así que se la encuentra siempre entera.
+
+### Brillo, tamaño y color (decisiones 36 y 37; tamaño de la 30)
+
+- **Brillo:** `b = u⁴`, con `u` al azar en [0, 1): casi siempre chico. La mitad de las estrellas tiene `b < 0,06` y solo 1 de cada 10 pasa de 0,66. El brillo va de **0,015** (la más débil, apenas por encima del cielo de noche, que vale ~0,01) a **1** (blanco), en lineal. Es como en el cielo de verdad: hay muchas más estrellas débiles que fuertes.
+- **Tamaño (1 a 2 px):** dibujada de un solo píxel, una estrella **parpadea** al girar la cámara, porque a veces cae justo en un píxel y a veces entre cuatro. Por eso se dibuja como una pequeña **campana** (gaussiana, `e^-(dist/σ)²`) que reparte la luz entre los vecinos. El ancho σ va de 0,8 a 1,1 **píxeles** (más brillante, un poco más grande). Se mide en píxeles con `dFdx`/`dFdy`, que dicen cuánto cambia `p` de un píxel al de al lado: la estrella mide lo mismo en pantalla aunque cambie el tamaño de la ventana.
+- **Color:** entre azulado (0,80; 0,88; 1,00) y amarillento (1,00; 0,90; 0,75), al azar. Es un tinte leve: ningún canal baja de 0,75.
+
+### Giran con el sol (decisión 30)
+
+Hay un **mapa de estrellas fijo**: el cielo tal como está a las 6:00. A otra hora, todo ese cielo giró lo mismo que el sol, `rotacion()`: una estrella que en el mapa está en `s` se ve en `d = rotacion() · s`. El *shader* hace la pregunta al revés ("este píxel mira en `d`, ¿qué parte del mapa cae ahí?"), así que hay que **deshacer** el giro:
+
+```
+s = rotacion()⁻¹ · d = rotacionᵀ · d        // la inversa de una rotación es su traspuesta
+```
+
+`DiaNoche::giro_estrellas()` calcula esa traspuesta **una vez por cuadro**, en la CPU, y el *shader* la recibe lista (`uGiroEstrellas`). Con el reloj andando (`D`), las estrellas suben por el lado de la salida y bajan por el de la puesta, igual que el sol. El test lo comprueba: llevar la dirección del sol al mapa da **siempre el mismo punto**, a cualquier hora, porque el sol no se mueve respecto de las estrellas.
+
+### Las nubes (decisión 39)
+
+Hay estrellas en todo el cielo, pero las nubes del cubemap las **atenúan, sin taparlas del todo**. No hay un dato aparte de "nube": se mira el color de la foto en esa dirección, cuánto más azul que rojo es (`B − R`, en sRGB). Medido en el cubemap del proyecto (0–255):
+
+| Punto de la foto | Color | `B − R` | Nube | Visibilidad de las estrellas |
+|---|---|---|---|---|
+| cielo limpio | (105, 118, 154) | 49 | 0 | **100 %** |
+| horizonte pálido | (194, 202, 222) | 28 | 0,4 | ~68 % |
+| bruma o nube finita | (178, 182, 198) | 20 | 0,7 | ~45 % |
+| nube espesa | (232, 232, 234) | 2 | 1 | **20 %** |
+
+```
+nube        = 1 − smoothstep(5, 45, B − R)     // en 0–255; una S, sin escalones
+visibilidad = 1 − 0,8 · nube                   // la nube más espesa tapa el 80 %
+```
+
+- **El 80 %** lo pidió el usuario ("que tapen una parte, no todo") y repite el criterio de la decisión 33.
+- **Cerca del horizonte** la foto es más pálida por la bruma: ahí las estrellas se atenúan un poco, como en la realidad, porque la luz cruza más aire.
+- **Sobre el degradé (`K`)** no hay nubes: las estrellas se ven con todo su brillo.
+
+### Cuándo aparecen (decisión 38)
+
+```
+peso = smoothstep(−6°, −12°, e)        // e = elevación del sol
+```
+
+| Sol | Hora (de tarde) | Peso | Qué pasa |
+|---|---|---|---|
+| −6° o más | hasta las 18:24 | 0 | el crepúsculo civil: el cielo todavía está claro |
+| −9° | 18:36 | 0,5 | las brillantes ya se ven; el naranja del crepúsculo se está yendo |
+| −10,2° | 18:40 | 0,78 | |
+| −12° o menos | desde las 18:48 | **1** | noche cerrada: todas, con el cielo en su mínimo |
+
+Con el crepúsculo no se pisan: a −8° el tinte está en 0,4 y bajando, y las estrellas en 0,26 y subiendo. Al amanecer es lo mismo, al revés.
+
+### En qué orden se aplica
+
+En `fondo.fs`, para cada píxel del cielo:
+
+```
+cielo = a_lineal(cubemap o degradé)                // la foto del cielo de día, en lineal
+cielo = mix(cielo, a_lineal(crepúsculo), peso)     // paso 3: el tinte
+cielo *= uBrilloCielo                              // paso 2: se oscurece con la hora
+cielo += estrellas(d, cubemap)                     // paso 4: las estrellas (se SUMAN: son luz)
+cielo = con_halo_sol(cielo, d)                     // el disco y el resplandor del sol (o la luna)
+cielo = mix(cielo, color_niebla(d), f_cielo)       // Parte 4: se funde con la niebla en el horizonte
+```
+
+- **Después del brillo del cielo:** las estrellas no son luz del cielo de día, así que no se oscurecen con él. Cuánto se ven lo dice su propio peso.
+- **Antes del halo:** el disco de la luna **tapa** (decisión 21) y queda delante de ellas.
+- **Antes de la niebla:** cerca del horizonte se funden con ella (decisión 30).
+- **No cambian la niebla ni la luz ambiente.** Su luz, sumada, es muchísimo menor que la de la luna: `main` no las toca.
+- Debajo del horizonte no hay estrellas (`step(0, d.z)`): se nota solo con la niebla y el suelo continuado apagados (`N`, `G`).
+
+### La tecla Z (decisión 41)
+
+Prende y apaga las estrellas (arrancan prendidas). Apagadas, el peso es 0: la noche es exactamente la del paso 3. La consola dice igual cuánto **sería** el peso a esa hora.
+
+### Verificación
+
+**1. Con y sin estrellas**, a las 21:00 (recortes a tamaño real: achicadas, las estrellas de 1–2 px desaparecen):
+
+![Las estrellas, con y sin la tecla Z](docs-p09/img/29-estrellas-con-sin.jpg)
+
+- **Sin** (`Z`): la noche del paso 3.
+- **Con:** estrellas de brillos distintos en el cielo limpio. Sobre la nube de abajo a la izquierda hay menos y más tenues (decisión 39).
+- **Medido** en la captura completa (800 × 600): sin estrellas, la imagen es idéntica a la del paso 3; con ellas cambian **941 píxeles** y se cuentan **80 estrellas** visibles (las más débiles no se distinguen del cielo). La más brillante vale (227, 230, 236) sobre un cielo de (19, 27, 48).
+
+**2. Del crepúsculo a la noche** (`P`), del lado del sol pintado (nublado):
+
+![Las estrellas de 18:20 a 21:00](docs-p09/img/30-estrellas-secuencia.jpg)
+
+- **18:20** (sol a −5,2°, peso 0): todavía el crepúsculo, sin estrellas.
+- **18:40** (−10,2°, peso 0,78): las primeras, sobre todo en el claro entre las nubes.
+- **19:00** (−15,2°, peso 1): todas. Sobre las nubes, atenuadas.
+- **21:00:** el mismo lugar del cielo con **otras estrellas**: el cielo giró 30° (dos horas) con el sol.
+
+**3. La luna y el degradé**, a las 21:00, del lado de la luna:
+
+![Las estrellas con la luna, sobre el cubemap y sobre el degradé](docs-p09/img/31-estrellas-luna-degrade.jpg)
+
+- **El disco de la luna** tapa las estrellas que tiene detrás; alrededor, su resplandor tenue.
+- **Sobre el degradé (`K`)** están las **mismas estrellas**, en los mismos lugares (dependen solo de la dirección y de la hora), y en todo el cielo con su brillo completo.
+
+**4. De cerca** (zoom × 4, sobre el degradé):
+
+![Las estrellas de cerca](docs-p09/img/32-estrellas-zoom.jpg)
+
+- **Tamaños de 1 a 2 px:** en la más brillante de la captura, 5 o 6 píxeles superan la mitad de su brillo (~2 × 3); en las débiles, 1 a 3.
+- **Brillos y tintes distintos:** muchas débiles y pocas fuertes; algunas apenas azuladas y otras amarillentas (la de la derecha, por ejemplo).
+- **Ninguna cortada:** gracias a la búsqueda en 8 celdas.
+
+**5. Además:**
+- `tests/main_test_dia_noche.cpp`: **61 de 61** (6 nuevas). Los otros tres tests siguen pasando y `make clean && make` compila sin advertencias.
+- La consola:
+
+```
+[luz]    terreno: usa 9 de 14 uniforms de la escena (no usa: uBlinnPhong, uBrilloCielo, uCrepusculo, uEstrellas, uGiroEstrellas)
+[luz]    aeronave: usa 9 de 14 uniforms de la escena (no usa: uModoSuelo, uBrilloCielo, uCrepusculo, uEstrellas, uGiroEstrellas)
+[luz]    fondo: usa 12 de 14 uniforms de la escena (no usa: uOjo, uBlinnPhong)
+estrellas: aparecen con el sol entre -6 grados (0 %) y -12 grados (100 %) y giran con el sol; Z las apaga
+[O/P] 18:20, sol a -5.2 grados (de noche: ilumina la luna, a 5.2 grados); cielo al 35 %; crepusculo al 75 %
+[O/P] 18:40, sol a -10.2 grados (de noche: ilumina la luna, a 10.2 grados); cielo al 7 %; crepusculo al 10 %; estrellas al 78 %
+[O/P] 19:00, sol a -15.2 grados (de noche: ilumina la luna, a 15.2 grados); cielo al 4 %; estrellas al 100 %
+[Z] estrellas: SIN estrellas (como el paso 3); 21:00, sol a -45.2 grados (...); cielo al 4 %; estrellas al 100 %
+```
+
+### Lo que hay que saber
+
+- **Un leve parpadeo al girar la cámara** puede quedar en las estrellas más débiles. La campana lo reduce mucho, pero cada píxel sigue mirando un solo punto: cuando la estrella cae entre cuatro píxeles, se reparte entre ellos y se ve un poco más tenue.
+- **Las estrellas no forman constelaciones reales:** están puestas al azar (con un *hash*), con la densidad y la variedad de brillos de un cielo de verdad.
+- **Las nubes atenúan pero no "brillan" de noche:** son la foto de día oscurecida (como en el paso 2).
+
+---
+
+## Cómo probarlo (día/noche, paso 4)
+
+```bash
+make clean && make && ./bin/ogl-app
+```
+
+(`make clean` hace falta porque cambiaron `DiaNoche.h` e `Iluminacion.h`, que incluyen varios archivos.)
+
+1. **Al arrancar,** la consola muestra la línea `estrellas: ...`. A las 16:00 no hay estrellas.
+2. **La noche:** pausar (`ESPACIO`) y apretar **P** de a una. Hasta las 18:20 no hay estrellas; a las 18:40 aparecen las primeras (`estrellas al 78 %`); a las 19:00, todas.
+3. **Mirar arriba** (arrastrar con el botón izquierdo): estrellas de brillos y tamaños distintos (1–2 px), algunas apenas azuladas o amarillentas. Sobre las nubes, menos y más tenues; en los claros, todas.
+4. **La tecla Z:** apagarlas y prenderlas. No cambia nada más (ni la niebla ni el suelo).
+5. **La luna:** girar 180°; su disco tapa las estrellas que tiene detrás.
+6. **El degradé:** con **K**, las mismas estrellas en los mismos lugares, en todo el cielo.
+7. **Giran con el sol:** con el reloj andando (sacar la pausa y **D** dos veces, rápido), las estrellas se mueven junto con la luna; al amanecer se apagan antes de que salga el sol.
+8. **Cerca del horizonte** se funden con la niebla; con la niebla apagada (**N**) llegan hasta el horizonte.
+9. **El test:**
+
+```bash
+g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
+```
+
+---
+
 ## Lo que sigue
 
-1. **Día/noche, paso 4 — las estrellas** (decisión 30).
-2. **Curvatura de la Tierra:** el horizonte que baja al subir.
+1. **Curvatura de la Tierra:** el horizonte que baja al subir. Todavía sin decisiones: primero van las preguntas de diseño.

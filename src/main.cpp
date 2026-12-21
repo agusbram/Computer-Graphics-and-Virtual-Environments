@@ -1,8 +1,8 @@
 // -----------------------------------------------------------------------------
 // main.cpp — la aplicación (Prácticos 04 a 09)
 //
-// Lo nuevo del Práctico 09, opcional — el CICLO DÍA/NOCHE (pasos 1 y 2 de 4;
-// módulo DiaNoche, decisiones 25 a 31):
+// Lo nuevo del Práctico 09, opcional — el CICLO DÍA/NOCHE (los 4 pasos;
+// módulo DiaNoche, decisiones 25 a 41):
 //   1. La HORA es un ángulo (0° sale, 90° mediodía, 180° se pone): el sol gira
 //      alrededor de un eje HORIZONTAL, por un recorrido que pasa por el sol
 //      pintado del cubemap (a las 16:00, la hora con la que arranca).
@@ -21,7 +21,11 @@
 //      (DiaNoche::peso_crepusculo). La niebla se mezcla ACÁ hacia el horizonte
 //      de ese degradé con el mismo peso: sin franja. Tecla A: con / sin
 //      crepúsculo, para comparar con el paso 2.
-//   (Sigue: las estrellas.)
+//   6. Paso 4, LAS ESTRELLAS (decisiones 30 y 35 a 41): acá se
+//      calcula cuánto se ven (DiaNoche::peso_estrellas: 0 con el sol a -6°, 1
+//      desde -12°) y el giro del cielo (DiaNoche::giro_estrellas: giran con el
+//      sol), y se envían a fondo.fs (uEstrellas, uGiroEstrellas). Las dibuja
+//      el shader. Tecla Z: con / sin estrellas.
 //
 // Lo nuevo del Práctico 09, opcional — el HALO DEL SOL:
 //   1. En el cielo, un disco de 2° (el sol real mide 0,53°) y un resplandor
@@ -235,6 +239,7 @@ struct AppContext {
                                     //    del cielo, 2 sin halo (opcional "halo del sol")
     bool  crepusculo    = true;     // A: con el tinte del crepúsculo (día/noche, paso 3) / sin él
                                     //    (el atardecer del paso 2, para comparar)
+    bool  estrellas     = true;     // Z: con estrellas de noche (día/noche, paso 4) / sin ellas
 };
 
 // P09 (día/noche): la hora y la altura del sol en una línea, para la consola
@@ -244,6 +249,8 @@ struct AppContext {
 //   "18:20, sol a -5.2 grados (de noche: ilumina la luna, a 5.2 grados); cielo al 37 %"
 // Paso 3: y cuánto tinte del crepúsculo hay, cuando hay. Por ejemplo:
 //   "17:40, sol a 4.8 grados; cielo al 99 %; crepusculo al 41 %"
+// Paso 4: y cuánto se ven las estrellas, cuando se ven. Por ejemplo:
+//   "18:40, sol a -10.2 grados (de noche: ...); cielo al 7 %; crepusculo al 10 %; estrellas al 78 %"
 static std::string describir_sol(const DiaNoche& dia)
 {
     // round(x·10)/10: se muestra con un decimal, 24.8 y no 24.8047. Los
@@ -273,6 +280,13 @@ static std::string describir_sol(const DiaNoche& dia)
     const long crep = std::lround(dia.peso_crepusculo() * 100.0f);
     if (crep > 0) {
         texto << "; crepusculo al " << crep << " %";
+    }
+    // Paso 4: cuánto se ven las estrellas, en % (de 0 a 100). Solo si se ve
+    // alguna. Como el crepúsculo, es el de la HORA: se informa aunque la tecla
+    // Z las tenga apagadas.
+    const long estrellas = std::lround(dia.peso_estrellas() * 100.0f);
+    if (estrellas > 0) {
+        texto << "; estrellas al " << estrellas << " %";
     }
     return texto.str();
 }
@@ -680,6 +694,11 @@ int main()
                           << hc.r << ", " << hc.g << ", " << hc.b << ")) -> azul oscuro con el sol "
                           << "entre 10 y -12 grados (" << std::lround(peso_crepusculo(0.0f) * 100.0f)
                           << " % de 0 a -4 grados); la niebla, hacia su horizonte; A lo apaga" << std::endl;
+                // P09 (día/noche, paso 4): las estrellas.
+                std::cout << "estrellas: aparecen con el sol entre -6 grados ("
+                          << std::lround(peso_estrellas(-6.0f) * 100.0f) << " %) y -12 grados ("
+                          << std::lround(peso_estrellas(-12.0f) * 100.0f)
+                          << " %) y giran con el sol; Z las apaga" << std::endl;
             }
 
             // --- Luz y niebla de la escena (Práctico 09, Partes 1 a 5) ------
@@ -751,7 +770,8 @@ int main()
                       << "J=niebla (horizonte / gris / cielo sin niebla), "
                       << "C=correccion gamma, "
                       << "Y=halo del sol (completo / solo cielo / sin halo), "
-                      << "A=crepusculo (con / sin tinte)" << std::endl;
+                      << "A=crepusculo (con / sin tinte), "
+                      << "Z=estrellas (con / sin)" << std::endl;
             {
                 GLint muestras = 0;
                 glGetIntegerv(GL_SAMPLES, &muestras);
@@ -1026,6 +1046,16 @@ int main()
                 // (fondo.fs, uCrepusculo) y la niebla (acá, abajo).
                 const float crepusculo = ctx.crepusculo ? dia.peso_crepusculo() : 0.0f;
                 luz.crepusculo = crepusculo;
+                // P09 (día/noche, paso 4): LAS ESTRELLAS. Cuánto se ven según la
+                // altura del sol (decisión 38: 0 con el sol a -6°, 1 desde
+                // -12°; con la tecla Z apagada, 0 siempre, decisión 41) y el
+                // giro al revés del cielo, para que giren con el sol (decisión
+                // 30). Las dos cosas las usa solo fondo.fs: a diferencia del
+                // brillo y del crepúsculo, las estrellas no cambian la niebla
+                // ni la luz ambiente (su luz es muchísimo menor que la de la
+                // luna), así que no se tocan acá abajo.
+                luz.estrellas      = ctx.estrellas ? dia.peso_estrellas() : 0.0f;
+                luz.giro_estrellas = dia.giro_estrellas();
                 // P09 (Parte 5): CORRECCIÓN GAMMA (tecla C). Los shaders
                 // mezclan la niebla en LINEAL (aplicar_niebla y el cielo de
                 // fondo.fs usan uNieblaColor tal cual), así que con la
@@ -1387,6 +1417,22 @@ void key_callback(GLFWwindow* window, int key, [[maybe_unused]] int scancode,
         std::cout << "[A] crepusculo: " << (ctx->crepusculo
                      ? "CON tinte (el cielo y la niebla se mezclan hacia el naranja rosado)"
                      : "SIN tinte (como el paso 2: el cielo solo se oscurece)");
+        if (ctx->dia != nullptr) {
+            std::cout << "; " << describir_sol(*ctx->dia);
+        }
+        std::cout << std::endl;
+    }
+
+    // --- Práctico 09 (opcional día/noche, paso 4): las estrellas ----------------
+    // Decisión 41: Z prende y apaga las estrellas, para mostrar qué agregan
+    // (como A con el crepúsculo). Se ven de noche: con O/P, a las 18:40 (el
+    // sol a -10°) ya están al 78 %, y a las 19:00, enteras. No cambia nada
+    // más: ni la niebla ni la luz.
+    if (key == GLFW_KEY_Z) {
+        ctx->estrellas = !ctx->estrellas;
+        std::cout << "[Z] estrellas: " << (ctx->estrellas
+                     ? "CON estrellas (de noche)"
+                     : "SIN estrellas (como el paso 3)");
         if (ctx->dia != nullptr) {
             std::cout << "; " << describir_sol(*ctx->dia);
         }

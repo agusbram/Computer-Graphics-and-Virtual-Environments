@@ -24,6 +24,11 @@
 //   6. El CREPÚSCULO (decisiones 29 y 33): el peso de la mezcla vale 0 de día
 //      y de noche, 0,8 (no 1) entre la puesta y -4°, sube y baja sin saltos,
 //      y vale lo mismo al amanecer que al atardecer.
+// Y el paso 4:
+//   7. Las ESTRELLAS (decisiones 30 y 38): el peso vale 0 con el sol a -6° o
+//      más arriba y 1 desde -12°, sube sin saltos; y el giro al revés del
+//      cielo (giro_estrellas) deshace el del sol: a cualquier hora, el sol cae
+//      en el MISMO punto del mapa de estrellas (no se mueve respecto de ellas).
 //
 // Compilar y correr (desde la raíz del proyecto; es UNA sola línea):
 //   g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
@@ -36,7 +41,8 @@
 #include <glm/glm.hpp> // glm::vec3, length, dot, normalize, radians, lessThanEqual, all
 
 #include "core/DiaNoche.h"   // DiaNoche, LuzDirecta, masa_de_aire, transmitancia_aire, encendido_sol,
-                             // hora_texto, brillo_cielo, encendido_luna, peso_crepusculo
+                             // hora_texto, brillo_cielo, encendido_luna, peso_crepusculo,
+                             // peso_estrellas
 
 static int fallas = 0;
 
@@ -250,6 +256,50 @@ int main()
     verificar(manana > 0.0f && cerca(manana, tarde, 1.0e-4f)
                   && cerca(tarde, peso_crepusculo(crep.elevacion_sol()), 1.0e-6f),
               "con el sol a 3 grados, el mismo tinte al amanecer que al atardecer");
+
+    // --- 7. Las estrellas (paso 4, decisiones 30 y 38) ------------------------
+    std::cout << "7. Las estrellas (decisiones 30 y 38)" << std::endl;
+    verificar(peso_estrellas(-6.0f) == 0.0f && peso_estrellas(0.0f) == 0.0f
+                  && peso_estrellas(45.0f) == 0.0f && peso_estrellas(90.0f) == 0.0f,
+              "de dia y en el crepusculo civil (sol a -6 grados o mas) no hay estrellas");
+    verificar(cerca(peso_estrellas(-12.0f), 1.0f, 1.0e-6f) && cerca(peso_estrellas(-40.0f), 1.0f, 1.0e-6f)
+                  && cerca(peso_estrellas(-90.0f), 1.0f, 1.0e-6f),
+              "de noche cerrada (sol a -12 grados o menos) se ven todas: 1");
+    verificar(cerca(peso_estrellas(-9.0f), 0.5f, 1.0e-6f),
+              "a mitad del camino (-9 grados), 0,5");
+    // Sin saltos: de -5 a -13 grados no baja nunca y entre dos elevaciones a
+    // 0,1 grado nunca cambia mas de 0,03 (pendiente maxima de smoothstep:
+    // 1,5 / 6 grados = 0,25 por grado = 0,025 cada 0,1).
+    bool estrellas_suave = true;
+    for (float e = -5.0f; e >= -13.0f; e -= 0.1f) {
+        const float antes_p = peso_estrellas(e + 0.1f);
+        const float ahora_p = peso_estrellas(e);
+        if (std::fabs(ahora_p - antes_p) > 0.03f || ahora_p < antes_p - 1.0e-6f) {
+            estrellas_suave = false;
+        }
+    }
+    verificar(estrellas_suave, "aparecen sin saltos (curva en S) y no vuelven a apagarse al bajar el sol");
+    // Giran CON el sol (decision 30): giro_estrellas() deshace el giro del sol,
+    // asi que llevar la direccion del sol al mapa de estrellas da SIEMPRE el
+    // mismo punto (el de las 6:00, la salida). Se prueba a varias horas.
+    DiaNoche cielo(pintado);
+    cielo.mover(0.0f - cielo.angulo());   // 6:00: sin girar
+    const glm::vec3 sol_en_mapa = cielo.giro_estrellas() * cielo.direccion_sol();
+    bool sol_quieto = true;
+    for (float a = 0.0f; a < 360.0f; a += 37.0f) {   // 37: horas "desparejas", no solo las redondas
+        cielo.mover(a - cielo.angulo());
+        if (!cerca(cielo.giro_estrellas() * cielo.direccion_sol(), sol_en_mapa, 1.0e-5f)) {
+            sol_quieto = false;
+        }
+    }
+    verificar(sol_quieto, "el sol cae siempre en el mismo punto del mapa de estrellas (giran juntos)");
+    // giro_estrellas() es la INVERSA de rotacion(): las dos seguidas no giran nada.
+    cielo.mover(130.0f - cielo.angulo());
+    const glm::mat3 ida_y_vuelta = cielo.rotacion() * cielo.giro_estrellas();
+    verificar(cerca(ida_y_vuelta[0], glm::vec3(1, 0, 0), 1.0e-5f)
+                  && cerca(ida_y_vuelta[1], glm::vec3(0, 1, 0), 1.0e-5f)
+                  && cerca(ida_y_vuelta[2], glm::vec3(0, 0, 1), 1.0e-5f),
+              "giro_estrellas es la inversa de rotacion (las dos seguidas = identidad)");
 
     std::cout << (fallas == 0 ? "TODO OK" : "HAY FALLAS") << " (" << fallas << " fallas)" << std::endl;
     return fallas == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

@@ -40,7 +40,7 @@
 
 #include <string>          // std::string: el nombre del programa en el informe de consola
 
-#include <glm/glm.hpp>     // glm::vec3: direcciones y colores
+#include <glm/glm.hpp>     // glm::vec3: direcciones y colores; glm::mat3: el giro de las estrellas
 
 #include "core/Shader.h"   // Shader: el programa al que se le buscan y envían los uniforms
 
@@ -99,6 +99,20 @@ struct Iluminacion {
     // (el cielo naranja arriba, el suelo lejano gris azulado abajo).
     float     crepusculo {0.0f};
 
+    // --- Estrellas (opcional día/noche, paso 4; decisiones 30 y 35 a 41) ---
+    // Cuánto se ven las estrellas: 0 con el sol a -6° o más arriba, 1 desde
+    // -12° (DiaNoche::peso_estrellas, decisión 38; tecla Z: 0 siempre, para
+    // comparar). A diferencia del brillo y del crepúsculo, las estrellas están
+    // en UN solo lugar, el cielo (fondo.fs, uniform uEstrellas): no son luz que
+    // ilumine el suelo ni cambian el color de la niebla (su luz, sumada, es
+    // muchísimo menor que la de la luna).
+    float     estrellas {0.0f};
+    // El GIRO AL REVÉS del cielo (DiaNoche::giro_estrellas): lleva la dirección
+    // de un píxel del cielo, en mundo, a la dirección en el "mapa de estrellas"
+    // fijo. Así las estrellas giran con el sol (decisión 30). Identidad = el
+    // cielo de las 6:00. Uniform uGiroEstrellas, solo en fondo.fs.
+    glm::mat3 giro_estrellas {1.0f};
+
     // --- Niebla ---
     // Parte 4: EXPONENCIAL, f = 1 - e^(-d/V) (aplicar_niebla, código común). Un
     // solo parámetro, la VISIBILIDAD V. (Hasta la Parte 3 era la lineal del
@@ -154,6 +168,8 @@ struct UniformsIluminacion {
     int halo = -1;         // P09, opcional "halo del sol" (tecla Y)
     int brillo_cielo = -1; // P09, opcional día/noche, paso 2 (solo lo usa el fondo)
     int crepusculo = -1;   // P09, opcional día/noche, paso 3 (solo lo usa el fondo)
+    int estrellas = -1;    // P09, opcional día/noche, paso 4 (solo lo usa el fondo)
+    int giro_estrellas = -1;   // ídem
 };
 
 // Busca (una vez) las ubicaciones en el programa e informa por consola cuántas

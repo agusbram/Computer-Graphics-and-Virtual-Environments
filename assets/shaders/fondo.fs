@@ -94,6 +94,13 @@
 //     a medida que anochece. Y antes de la niebla: cerca del horizonte el
 //     cielo se funde con uNieblaColor, que main ya mezcló hacia el horizonte
 //     del crepúsculo con el MISMO peso (sin franja).
+//
+// Día/noche, paso 4 (LAS ESTRELLAS, decisiones 30 y 35 a 41): estrellas() las
+// GENERA acá mismo, sin ninguna imagen (procedurales): una grilla 3D sobre el
+// cielo y una función hash que decide, celda por celda, si hay estrella, dónde,
+// cuánto brilla y de qué color. Se SUMAN al cielo (son luz) después del brillo
+// del cielo (no se oscurecen con él: su peso es uEstrellas) y antes del halo
+// (el disco de la luna las tapa) y de la niebla (se funden con el horizonte).
 // -----------------------------------------------------------------------------
 
 // ENTRADA (in): la dirección de este píxel, interpolada desde fondo.vs (en el
@@ -122,8 +129,8 @@ uniform int   uNieblaCielo;      // P09, Parte 4: 1 = el cielo se funde con la n
 // (uNieblaColor, uVisibilidad, aplicar_niebla, color_niebla), la posición del
 // ojo en mundo (uOjo), la corrección gamma (uGamma, a_lineal, a_srgb; Parte 5),
 // el modo del halo (uHalo, tecla Y), el brillo del cielo (uBrilloCielo,
-// día/noche paso 2) y el peso del crepúsculo (uCrepusculo, paso 3) vienen de
-// iluminacion.glsl.
+// día/noche paso 2), el peso del crepúsculo (uCrepusculo, paso 3) y las
+// estrellas (uEstrellas y uGiroEstrellas, paso 4) vienen de iluminacion.glsl.
 
 // Dirección de NUESTRA escena (Z arriba) -> convención del cubemap (Y arriba).
 // (x, y, z) -> (x, z, -y) es una ROTACIÓN de -90° alrededor del eje X: lleva
@@ -236,6 +243,182 @@ vec3 con_halo_sol(vec3 cielo, vec3 d)
     return cielo;
 }
 
+// --- Día/noche, paso 4: LAS ESTRELLAS (decisiones 30 y 35 a 41) ---------------
+//
+// LA IDEA, con un ejemplo. Imaginá el cielo como una pelota de radio EST_N = 40
+// metida en una grilla de cubitos de lado 1 (decisión 35). Cada cubito que la
+// pelota atraviesa es una CELDA, y cada celda tiene, o no, UNA estrella. Para
+// pintar un píxel que mira en la dirección d:
+//   1. p = d · 40 es el punto de la pelota que se ve en ese píxel. Por
+//      ejemplo, mirando al cenit, p = (0, 0, 40): está en la celda (0, 0, 40)
+//      (floor de cada coordenada; si no, la de al lado).
+//   2. Para cada celda, una función HASH (ver pcg3d) da números "al azar" pero
+//      FIJOS: la misma celda da siempre los mismos. De ahí sale si hay
+//      estrella, dónde está adentro de la celda, cuánto brilla y su color. Así
+//      el cielo es siempre el mismo, sin guardar ninguna imagen.
+//   3. Si la estrella está a menos de ~1 px de p, el píxel se pinta con su luz.
+// Con 40, una celda mide 1/40 rad = 1,43° (~18 px). Se descartó la grilla de
+// latitud y longitud: las celdas se achican hacia los polos y ahí se
+// amontonarían las estrellas. Con los cubitos la densidad es casi pareja
+// (medido: cambia ~7 % entre la dirección de un eje y una diagonal).
+//
+// GIRAN CON EL SOL (decisión 30): antes de todo, d se lleva al "mapa de
+// estrellas" fijo con uGiroEstrellas (el giro del sol, al revés; lo calcula
+// DiaNoche::giro_estrellas). Si a las 21:00 el cielo giró 225° desde las 6:00,
+// el píxel mira la parte del mapa que estaba 225° "más atrás".
+//
+// CUÁNTAS (decisión 36): de las ~40 000 celdas que corta la pelota quedan
+// ~18 000 que pueden tener estrella (ver "la estrella cae en su celda", abajo).
+// Con una probabilidad de 0,11 por celda quedan ~2000 en todo el cielo, como
+// las que se ven a simple vista en una noche oscura. Con la cámara de 45° entran
+// ~150 en la pantalla.
+const float EST_N    = 40.0;   // radio de la pelota, en celdas: una celda = 1/40 rad = 1,43°
+const float EST_PROB = 0.11;   // probabilidad de que una celda tenga estrella (-> ~2000)
+
+// BRILLO (decisión 36): la mayoría tenues y unas pocas brillantes, como en el
+// cielo de verdad (hay muchas más estrellas débiles que fuertes). Con un número
+// al azar u en [0, 1), b = u^4 queda casi siempre chico: la mitad de las
+// estrellas tiene b < 0,06 y solo 1 de cada 10 pasa de 0,66. El brillo va de
+// EST_BRILLO_MIN (las más débiles, que apenas se distinguen del cielo de noche)
+// a EST_BRILLO_MAX (blanco pleno). Es luz LINEAL (se suma al cielo en lineal).
+const float EST_POTENCIA   = 4.0;     // b = u^4: cuanto mayor, más estrellas débiles
+const float EST_BRILLO_MIN = 0.015;   // brillo de la más débil (lineal; el cielo de noche vale ~0,01)
+const float EST_BRILLO_MAX = 1.0;     // brillo de la más fuerte (lineal: blanco)
+
+// TAMAÑO (decisión 30: de 1 a 2 px). La estrella es un punto, pero dibujada de
+// un solo píxel PARPADEA al girar la cámara: cae a veces justo en un píxel y a
+// veces entre cuatro. Por eso se dibuja como una pequeña campana (gaussiana,
+// e^-(dist/σ)²), que reparte su luz entre los píxeles vecinos de forma suave.
+// σ se mide en PÍXELES (la cuenta usa el tamaño de un píxel en la grilla, px,
+// que da la GPU): la estrella mide lo mismo en pantalla aunque la ventana
+// cambie de tamaño. Más brillante, un poco más grande, como en una foto.
+// Con σ = 0,8 px, la parte que brilla más de la mitad mide ~1,3 px; con 1,1 px,
+// ~1,8 px.
+const float EST_SIGMA_MIN_PX = 0.8;   // σ de la más débil, en píxeles
+const float EST_SIGMA_MAX_PX = 1.1;   // σ de la más brillante, en píxeles
+
+// COLOR (decisión 37): blancas con un leve tinte al azar, entre azulado (las
+// estrellas más calientes) y amarillento (las más frías). Leve: el canal más
+// débil queda en 0,75 o más; si no, parecerían luces de colores.
+const vec3 EST_AZULADA     = vec3(0.80, 0.88, 1.00);
+const vec3 EST_AMARILLENTA = vec3(1.00, 0.90, 0.75);
+
+// NUBES (decisión 39): hay estrellas en todo el cielo, pero las nubes del
+// cubemap las atenúan, sin taparlas del todo. No hay un dato aparte de "nube":
+// se mira el COLOR de la foto en esa dirección, cuánto más azul que rojo es
+// (B - R, en sRGB). Medido en el cubemap del proyecto (en 0-255):
+//   cielo limpio (105, 118, 154) -> 49      bruma (178, 182, 198) -> 20
+//   nube espesa  (232, 232, 234) ->  2
+// nube = 1 - smoothstep(5, 45, B - R) (en 0-255): 0 en el cielo limpio, 1 en la
+// nube espesa, una S en el medio. Visibilidad = 1 - 0,8 · nube:
+//   cielo limpio -> 100 %     bruma -> ~45 %     nube espesa -> 20 %
+// El 80 % es el mismo criterio de la decisión 33. Cerca del horizonte la foto
+// es más pálida (B - R ~ 28): ahí las estrellas se atenúan un poco, como en la
+// realidad (la luz cruza más aire). Sobre el degradé (tecla K) no hay nubes.
+const float EST_AZUL_NUBE   = 5.0 / 255.0;    // B - R de una nube espesa (y menos): nube = 1
+const float EST_AZUL_LIMPIO = 45.0 / 255.0;   // B - R del cielo limpio (y más): nube = 0
+const float EST_TAPA_NUBE   = 0.8;            // cuánto tapa la nube más espesa (decisión 39)
+
+// HASH: tres números enteros -> tres números "al azar". Es PCG3D (Jarzynski y
+// Olano, "Hash Functions for GPU Rendering", 2020): multiplica, suma y corre
+// bits de forma que un cambio mínimo en la entrada (la celda de al lado)
+// cambia todo el resultado. No hay nada aleatorio de verdad: la misma celda
+// da siempre lo mismo, y por eso las estrellas no cambian de un cuadro a otro.
+// Se usa la versión con enteros (y no la clásica fract(sin(...)) de los
+// ejemplos de shaders) porque da lo mismo en todas las placas de video: la
+// del seno depende de cómo calcula cada GPU el seno de números grandes.
+uvec3 pcg3d(uvec3 v)
+{
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z;  v.y += v.z * v.x;  v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z;  v.y += v.z * v.x;  v.z += v.x * v.y;
+    return v;
+}
+
+// Los tres enteros del hash, como números en [0, 1): se quedan los 24 bits
+// más altos (los que entran exactos en un float) y se dividen por 2^24.
+vec3 al_azar(uvec3 h)
+{
+    return vec3(h >> 8u) / 16777216.0;
+}
+
+// La LUZ de las estrellas que se ve en la dirección d (unitaria, mundo), en
+// lineal, para SUMAR al cielo. cubo_srgb es el color del cubemap en esa
+// dirección (sin convertir): de ahí sale cuánta nube hay.
+vec3 estrellas(vec3 d, vec3 cubo_srgb)
+{
+    // De día (uEstrellas = 0, o tecla Z apagada) no hay nada que calcular.
+    // uEstrellas es un uniform: todos los píxeles toman el mismo camino.
+    if (uEstrellas <= 0.0) {
+        return vec3(0.0);
+    }
+
+    // 1. La dirección en el MAPA de estrellas (sin el giro del cielo) y el
+    //    punto de la pelota de radio EST_N que se ve en este píxel.
+    vec3 p = (uGiroEstrellas * d) * EST_N;
+    // Cuánto mide UN PÍXEL en la pelota: cuánto cambia p de este píxel al de
+    // al lado (dFdx) o al de arriba (dFdy). La GPU lo sabe porque pinta los
+    // píxeles de a grupos de 2x2. Con 800 x 600 y 45°, ~0,05 celdas.
+    // (Tiene que ir ANTES de cualquier if que dependa del píxel: dentro de
+    // uno, los vecinos pueden no estar calculando lo mismo.)
+    float px = max(length(dFdx(p)), length(dFdy(p)));
+
+    // 2. Las celdas que pueden tener una estrella pegada a p: las 8 que tocan
+    //    el cubito de lado 1 centrado en p (floor(p - 0,5) y sus vecinas hacia
+    //    +x, +y, +z). Mirar solo la celda de p no alcanza: una estrella cerca
+    //    del borde de su celda se vería CORTADA (sus píxeles de un lado caen
+    //    en la celda vecina). La estrella más grande mide ~0,2 celdas, menos
+    //    que medio cubito: con estas 8 se la encuentra entera.
+    vec3 base = floor(p - 0.5);
+    vec3 luz  = vec3(0.0);
+    for (int i = 0; i < 8; ++i) {
+        // i en binario (de 000 a 111) dice hacia qué lado correrse en x, y, z.
+        vec3  celda = base + vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+        // La celda como 3 enteros sin signo (las negativas dan la vuelta: -1
+        // es 4294967295; da igual, solo tiene que ser siempre el mismo número).
+        uvec3 h1    = pcg3d(uvec3(ivec3(celda)));
+        vec3  u1    = al_azar(h1);      // x: ¿hay estrella?   y: brillo   z: color
+        if (u1.x >= EST_PROB) {
+            continue;                   // esta celda no tiene estrella (el 89 %)
+        }
+        // DÓNDE está: un punto al azar adentro del cubito (otra pasada del
+        // hash, para tener 3 números más), llevado a la pelota (normalize ·
+        // EST_N). La estrella CAE EN SU CELDA solo si al llevarla a la pelota
+        // no se pasó a otra: si se pasó, esta celda no tiene estrella. Así
+        // cada estrella pertenece a UNA celda (la de su lugar en el cielo) y
+        // la búsqueda de arriba la encuentra siempre entera.
+        vec3 q = normalize(celda + al_azar(pcg3d(h1))) * EST_N;
+        if (floor(q) != celda) {
+            continue;
+        }
+        // Cuánto brilla (decisión 36) y su tamaño, en celdas (σ en píxeles × px).
+        float b      = pow(u1.y, EST_POTENCIA);
+        float brillo = mix(EST_BRILLO_MIN, EST_BRILLO_MAX, b);
+        float sigma  = mix(EST_SIGMA_MIN_PX, EST_SIGMA_MAX_PX, b) * px;
+        // La campana: 1 en el centro de la estrella, ~0,37 a σ, casi 0 a 3σ.
+        // length(q - p) es la distancia sobre la pelota (en celdas).
+        float dist   = length(q - p) / sigma;
+        float perfil = exp(-dist * dist);
+        // El color (decisión 37): entre azulado y amarillento, al azar.
+        vec3  color  = mix(EST_AZULADA, EST_AMARILLENTA, u1.z);
+        luz += color * (brillo * perfil);
+    }
+
+    // 3. Las NUBES (decisión 39): la visibilidad según cuánto más azul que rojo
+    //    es la foto en esta dirección. Sobre el degradé (K) no hay nubes.
+    float nube = 0.0;
+    if (uModoCielo == 0) {
+        nube = 1.0 - smoothstep(EST_AZUL_NUBE, EST_AZUL_LIMPIO, cubo_srgb.b - cubo_srgb.r);
+    }
+    float visibilidad = 1.0 - EST_TAPA_NUBE * nube;
+
+    // 4. Cuánto se ven según la hora (uEstrellas, decisión 38) y solo por
+    //    encima del horizonte (con la niebla y el suelo continuado apagados,
+    //    N y G, por debajo se ve el cielo: ahí no hay estrellas).
+    return luz * visibilidad * uEstrellas * step(0.0, d.z);
+}
+
 void main()
 {
     // La dirección interpolada no es unitaria: para la elevación y la
@@ -277,6 +460,13 @@ void main()
     // sale más oscuro que con la corrección, y la niebla igual (main hace la
     // misma cuenta con el mismo valor), así que tampoco hay franja.
     cielo *= uBrilloCielo;
+
+    // Día/noche, paso 4 (decisiones 30 y 35 a 41): LAS ESTRELLAS. Son luz:
+    // se SUMAN, en lineal. Van DESPUÉS del brillo del cielo (no se oscurecen
+    // con él; cuánto se ven lo dice uEstrellas), ANTES del halo (el disco de
+    // la luna, que tapa, queda delante de ellas) y ANTES de la niebla del
+    // horizonte (cerca del horizonte se funden con ella, decisión 30).
+    cielo += estrellas(d, cielo_cubo);
 
     // Opcional (tecla Y): el HALO DEL SOL, en lineal (es luz: el resplandor se
     // suma; el disco tapa con el tono del sol). En los modos "completo" y

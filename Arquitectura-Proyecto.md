@@ -146,10 +146,11 @@ La arquitectura es el **destino**; el código actual ya da pasos hacia ella:
   terreno iluminado (Phong) ✔, avión iluminado (material en el `RenderItem`,
   matriz normal calculada al dibujar) ✔, niebla exponencial (terreno, avión y
   cielo) ✔, corrección gamma en el código común ✔, opcional halo del sol ✔,
-  opcional día/noche: pasos 1 ✔, 2 ✔ y 3 ✔ (el sistema `DiaNoche`, sin
+  opcional día/noche: pasos 1 ✔, 2 ✔, 3 ✔ y 4 ✔ (el sistema `DiaNoche`, sin
   dependencias: solo glm; la noche y la luna; el crepúsculo: `DiaNoche` da
-  solo el peso y los colores son del `Skybox`, dueño de sus degradés); siguen
-  el paso 4 y la curvatura.
+  solo el peso y los colores son del `Skybox`, dueño de sus degradés; las
+  estrellas: `DiaNoche` da el peso y el giro del cielo, y las genera
+  `fondo.fs`, sin imágenes); sigue la curvatura.
   Ver `Practico09-Decisiones.md`.
 - **HUD**: el módulo `HUD`.
 - **Circuito / maniobras**: `CircuitState` + `GameLogic`.
