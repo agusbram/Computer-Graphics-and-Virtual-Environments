@@ -1,6 +1,22 @@
 // -----------------------------------------------------------------------------
 // main.cpp — la aplicación (Prácticos 04 a 09)
 //
+// Lo nuevo del Práctico 09, opcional 3 — la CURVATURA DE LA TIERRA (decisiones
+// 42 a 47; módulo Curvatura):
+//   1. Solo VISUAL: el FDM sigue volando sobre una Tierra plana. Se curva lo
+//      que se dibuja: la malla del terreno (terreno.vs) y el suelo continuado
+//      (fondo.fs), con la MISMA esfera de radio R, tangente al suelo debajo
+//      del ojo. Al subir, el horizonte baja (~2,3° a 5 km).
+//   2. R viaja en luz.radio_tierra (uniform uRadioTierra), como el halo o la
+//      gamma: lo usan dos programas que tienen que coincidir.
+//   3. Tecla F1 (decisión 46): real (6371 km) / sin curvatura (la Tierra plana
+//      de antes) / exagerada (50 veces más chica, para verificar). La consola
+//      dice cuánto baja el horizonte a la altura del ojo.
+//   4. Las cuentas: en C++ en el módulo Curvatura (con su test), y en GLSL en
+//      curvatura.glsl, un segundo archivo común que se pega en el fragment
+//      shader del fondo y en el VERTEX shader del terreno (ver las listas de
+//      archivos más abajo).
+//
 // Lo nuevo del Práctico 09, opcional — el CICLO DÍA/NOCHE (los 4 pasos;
 // módulo DiaNoche, decisiones 25 a 41):
 //   1. La HORA es un ángulo (0° sale, 90° mediodía, 180° se pone): el sol gira
@@ -133,6 +149,8 @@
 #include <cmath>            // std::atan, std::floor, std::round, std::exp (niebla, P09), std::pow (gamma, P09)
 #include <cstdlib>          // EXIT_FAILURE, EXIT_SUCCESS
 #include <exception>        // std::exception
+#include <initializer_list> // los for sobre listas entre llaves (la línea de la curvatura, P09)
+#include <iomanip>          // std::fixed, std::setprecision: números con un decimal (curvatura, P09)
 #include <iostream>         // std::cout, std::endl, std::cerr
 #include <set>              // std::set (para contar mallas distintas)
 #include <sstream>          // std::ostringstream: la hora y la altura del sol en una línea (día/noche, P09)
@@ -153,6 +171,7 @@
 
 #include "core/Aircraft.h"                     // Aircraft: el avión armado con primitivas
 #include "core/CameraSystem.h"                 // CameraSystem: la cámara que sigue al avión
+#include "core/Curvatura.h"                    // ModoCurvatura, radio_tierra, el horizonte (P09, opcional 3)
 #include "core/DiaNoche.h"                     // DiaNoche: el reloj del día y el sol que gira (P09, opcional)
 #include "core/FlightData.h"                   // FlightData y to_world: pasar el estado del FDM a la escena
 #include "core/Iluminacion.h"                  // Iluminacion: sol y niebla de la escena, un solo lugar (P09)
@@ -240,6 +259,10 @@ struct AppContext {
     bool  crepusculo    = true;     // A: con el tinte del crepúsculo (día/noche, paso 3) / sin él
                                     //    (el atardecer del paso 2, para comparar)
     bool  estrellas     = true;     // Z: con estrellas de noche (día/noche, paso 4) / sin ellas
+    // P09 (opcional 3): la curvatura de la Tierra (decisión 46).
+    ModoCurvatura curvatura = ModoCurvatura::Real;   // F1: real / sin curvatura / exagerada (x50)
+    float altura_ojo = 0.0f;        // altura del ojo sobre el suelo (u) en el último cuadro: para el
+                                    // informe de F1 (el callback de teclado no ve la cámara)
 };
 
 // P09 (día/noche): la hora y la altura del sol en una línea, para la consola
@@ -288,6 +311,48 @@ static std::string describir_sol(const DiaNoche& dia)
     if (estrellas > 0) {
         texto << "; estrellas al " << estrellas << " %";
     }
+    return texto.str();
+}
+
+// P09 (opcional 3): un número con UN decimal, como texto ("2.3", "1.0"), para
+// la consola. Se arma aparte, en un ostringstream, para no cambiar el formato
+// de std::cout (std::fixed queda pegado al stream y afectaría a todo lo demás).
+static std::string un_decimal(float x)
+{
+    std::ostringstream texto;
+    texto << std::fixed << std::setprecision(1) << x;
+    return texto.str();
+}
+
+// P09 (opcional 3): el modo de la curvatura y cuánto baja el horizonte con el
+// ojo a `altura_ojo` unidades sobre el suelo, en una línea (tecla F1). Ejemplo:
+//   "REAL (R = 6371 km): con el ojo a 4992 m sobre el suelo, el horizonte baja 2.3 grados y esta a 252 km"
+static std::string describir_curvatura(ModoCurvatura modo, float altura_ojo)
+{
+    std::ostringstream texto;
+    const float R    = radio_tierra(modo);
+    const long  R_km = std::lround(R * kMetrosPorUnidad / 1000.0f);   // u -> m -> km
+    switch (modo) {
+        case ModoCurvatura::Real:
+            texto << "REAL (R = " << R_km << " km)";
+            break;
+        case ModoCurvatura::Sin:
+            texto << "SIN curvatura (la Tierra plana de antes): el horizonte queda a la altura del ojo";
+            return texto.str();
+        case ModoCurvatura::Exagerada:
+            texto << "EXAGERADA (R = " << R_km << " km, 50 veces mas chica: para verificar)";
+            break;
+    }
+    // Con el ojo a esa altura, el horizonte: el ángulo con un decimal y la
+    // distancia en km enteros.
+    if (altura_ojo <= 0.0f) {
+        texto << ": con el ojo en el suelo, el horizonte queda a su altura";
+        return texto.str();
+    }
+    texto << ": con el ojo a " << std::lround(altura_ojo * kMetrosPorUnidad)
+          << " m sobre el suelo, el horizonte baja "
+          << un_decimal(horizonte_depresion_grados(altura_ojo, R)) << " grados y esta a "
+          << std::lround(horizonte_distancia(altura_ojo, R) * kMetrosPorUnidad / 1000.0f) << " km";
     return texto.str();
 }
 
@@ -439,14 +504,20 @@ int main()
         // Práctico 09 (Parte 1): cada etapa es una LISTA de archivos, que se
         // pegan en ese orden. Los tres fragment shaders llevan ADELANTE el
         // código común (iluminacion.glsl): la misma luz y la misma niebla para
-        // los tres. Los vertex shaders siguen siendo de un solo archivo.
-        const std::string kComun = "shaders/iluminacion.glsl";
+        // los tres. Los vertex shaders eran de un solo archivo.
+        // P09, opcional 3 (la curvatura): un SEGUNDO archivo común,
+        // curvatura.glsl (el radio de la Tierra y sus cuentas), en el fragment
+        // shader del fondo (el suelo continuado choca con la esfera) y en el
+        // VERTEX shader del terreno (cada vértice baja y se inclina): los dos
+        // usan la MISMA esfera y las MISMAS cuentas (decisión 42).
+        const std::string kComun     = "shaders/iluminacion.glsl";
+        const std::string kCurvatura = "shaders/curvatura.glsl";
         const ShaderSource& src_terreno = resources.load_shader_source(
-            "terreno", {"shaders/terreno.vs"}, {kComun, "shaders/terreno.fs"});
+            "terreno", {kCurvatura, "shaders/terreno.vs"}, {kComun, "shaders/terreno.fs"});
         const ShaderSource& src_aeronave = resources.load_shader_source(
             "aeronave", {"shaders/aeronave.vs"}, {kComun, "shaders/aeronave.fs"});
         const ShaderSource& src_fondo = resources.load_shader_source(
-            "fondo", {"shaders/fondo.vs"}, {kComun, "shaders/fondo.fs"});
+            "fondo", {"shaders/fondo.vs"}, {kComun, kCurvatura, "shaders/fondo.fs"});
 
         {
             Shader shader_terreno;
@@ -699,6 +770,23 @@ int main()
                           << std::lround(peso_estrellas(-6.0f) * 100.0f) << " %) y -12 grados ("
                           << std::lround(peso_estrellas(-12.0f) * 100.0f)
                           << " %) y giran con el sol; Z las apaga" << std::endl;
+                // P09 (opcional 3): la curvatura de la Tierra. Cuánto baja el
+                // horizonte a 1, 5 y 10 km de altura, calculado con el mismo
+                // módulo que usan los shaders (Curvatura).
+                {
+                    const float R = radio_tierra(ModoCurvatura::Real);
+                    std::cout << "curvatura: Tierra de " << std::lround(R * kMetrosPorUnidad / 1000.0f)
+                              << " km de radio (solo visual: el FDM sigue plano); el horizonte baja";
+                    for (float km : {1.0f, 5.0f, 10.0f}) {
+                        const float h = km * 1000.0f / kMetrosPorUnidad;   // u
+                        std::cout << (km == 1.0f ? " " : ", ")
+                                  << un_decimal(horizonte_depresion_grados(h, R))
+                                  << " grados a " << km << " km (horizonte a "
+                                  << std::lround(horizonte_distancia(h, R) * kMetrosPorUnidad / 1000.0f)
+                                  << " km)";
+                    }
+                    std::cout << "; F1 cambia el modo (real / sin / exagerada x50)" << std::endl;
+                }
             }
 
             // --- Luz y niebla de la escena (Práctico 09, Partes 1 a 5) ------
@@ -771,7 +859,8 @@ int main()
                       << "C=correccion gamma, "
                       << "Y=halo del sol (completo / solo cielo / sin halo), "
                       << "A=crepusculo (con / sin tinte), "
-                      << "Z=estrellas (con / sin)" << std::endl;
+                      << "Z=estrellas (con / sin), "
+                      << "F1=curvatura de la Tierra (real / sin / exagerada x50)" << std::endl;
             {
                 GLint muestras = 0;
                 glGetIntegerv(GL_SAMPLES, &muestras);
@@ -1009,7 +1098,15 @@ int main()
                                   << " m sobre el terreno -> banda teorica: clipmap "
                                   << banda_lod << " grados, solo nivel fino "
                                   << banda_fino << " grados; niebla del suelo mas cercano "
-                                  << std::round(f_min * 100.0f) << " %" << std::endl;
+                                  << std::round(f_min * 100.0f) << " %";
+                        // P09 (opcional 3): y cuánto baja el horizonte a esa
+                        // altura, con el radio del modo de F1 (sin curvatura, nada).
+                        if (radio_tierra(ctx.curvatura) > 0.0f) {
+                            std::cout << "; el horizonte baja "
+                                      << un_decimal(horizonte_depresion_grados(h, radio_tierra(ctx.curvatura)))
+                                      << " grados";
+                        }
+                        std::cout << std::endl;
                     }
                 }
 
@@ -1056,6 +1153,11 @@ int main()
                 // luna), así que no se tocan acá abajo.
                 luz.estrellas      = ctx.estrellas ? dia.peso_estrellas() : 0.0f;
                 luz.giro_estrellas = dia.giro_estrellas();
+                // P09 (opcional 3): el RADIO de la Tierra con el que se dibuja
+                // (decisión 46, tecla F1: el real, 0 = plana o el exagerado).
+                // Lo usan la malla del terreno y el suelo continuado: los dos
+                // tienen que curvarse con la MISMA esfera (decisión 42).
+                luz.radio_tierra = radio_tierra(ctx.curvatura);
                 // P09 (Parte 5): CORRECCIÓN GAMMA (tecla C). Los shaders
                 // mezclan la niebla en LINEAL (aplicar_niebla y el cielo de
                 // fondo.fs usan uNieblaColor tal cual), así que con la
@@ -1186,6 +1288,7 @@ int main()
                     static_cast<float>(modulo_positivo(ojo_mundo.x, Terrain::kPeriodoUV)),
                     static_cast<float>(modulo_positivo(ojo_mundo.y, Terrain::kPeriodoUV)));
                 pf.altura_ojo  = ojo_mundo.z - terreno.altura_terreno();
+                ctx.altura_ojo = pf.altura_ojo;   // P09 (opcional 3): para el informe de F1
                 pf.tam_tesela  = kTamTesela;
                 pf.suelo       = textura_suelo;
                 pf.suelo_continuado = ctx.suelo_continuado;
@@ -1437,6 +1540,24 @@ void key_callback(GLFWwindow* window, int key, [[maybe_unused]] int scancode,
             std::cout << "; " << describir_sol(*ctx->dia);
         }
         std::cout << std::endl;
+    }
+
+    // --- Práctico 09 (opcional 3): la curvatura de la Tierra --------------------
+    // Decisión 46: F1 recorre real -> sin curvatura -> exagerada -> real.
+    //   - real: la Tierra de verdad (6371 km). A 5 km el horizonte baja 2,3°;
+    //   - sin: la Tierra plana de antes, para comparar;
+    //   - exagerada: 50 veces más chica (127 km). A 5 km el horizonte baja 16°:
+    //     sirve para VERIFICAR que la malla y el suelo continuado se curvan
+    //     igual (con el radio real, la diferencia sería invisible).
+    // La consola dice cuánto baja el horizonte a la altura del ojo de ahora.
+    if (key == GLFW_KEY_F1) {
+        switch (ctx->curvatura) {
+            case ModoCurvatura::Real:      ctx->curvatura = ModoCurvatura::Sin;       break;
+            case ModoCurvatura::Sin:       ctx->curvatura = ModoCurvatura::Exagerada; break;
+            case ModoCurvatura::Exagerada: ctx->curvatura = ModoCurvatura::Real;      break;
+        }
+        std::cout << "[F1] curvatura: " << describir_curvatura(ctx->curvatura, ctx->altura_ojo)
+                  << std::endl;
     }
 }
 

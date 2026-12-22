@@ -95,6 +95,10 @@ uniform float uCrepusculo;
 uniform float uEstrellas;
 uniform mat3  uGiroEstrellas;
 
+// (Opcional 3, la CURVATURA DE LA TIERRA: su uniform, uRadioTierra, y sus cuentas
+// están en OTRO archivo común, curvatura.glsl, porque también lo usa un vertex
+// shader (terreno.vs), y este archivo solo se pega en los fragment shaders.)
+
 // --- Material (Partes 2 y 3) ----------------------------------------------------
 // Coeficientes del modelo de Phong de UN objeto. Es un dato del OBJETO, no de
 // la escena: el suelo lo arma con su textura (iluminar_suelo, más abajo) y el

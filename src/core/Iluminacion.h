@@ -113,6 +113,17 @@ struct Iluminacion {
     // cielo de las 6:00. Uniform uGiroEstrellas, solo en fondo.fs.
     glm::mat3 giro_estrellas {1.0f};
 
+    // --- Curvatura de la Tierra (opcional 3; decisiones 42 a 47) ---
+    // El RADIO de la Tierra con el que se DIBUJA, en unidades de escena:
+    // 637 100 u (6371 km) en el modo real, 0 = sin curvatura (la Tierra plana
+    // de antes) o 12 742 u en el modo exagerado (tecla F1; radio_tierra() de
+    // Curvatura.h). No es luz ni niebla, pero va acá por lo mismo que el halo
+    // o la gamma: lo usan DOS programas que tienen que coincidir, la malla del
+    // terreno (terreno.vs baja e inclina cada vértice) y el suelo continuado
+    // (fondo.fs: el rayo choca con la esfera). Si usaran radios distintos, en
+    // el borde de la malla quedaría un escalón. Uniform uRadioTierra.
+    float     radio_tierra {0.0f};
+
     // --- Niebla ---
     // Parte 4: EXPONENCIAL, f = 1 - e^(-d/V) (aplicar_niebla, código común). Un
     // solo parámetro, la VISIBILIDAD V. (Hasta la Parte 3 era la lineal del
@@ -170,6 +181,7 @@ struct UniformsIluminacion {
     int crepusculo = -1;   // P09, opcional día/noche, paso 3 (solo lo usa el fondo)
     int estrellas = -1;    // P09, opcional día/noche, paso 4 (solo lo usa el fondo)
     int giro_estrellas = -1;   // ídem
+    int radio_tierra = -1; // P09, opcional 3 (curvatura): el fondo y la malla del terreno
 };
 
 // Busca (una vez) las ubicaciones en el programa e informa por consola cuántas

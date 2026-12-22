@@ -28,6 +28,7 @@ UniformsIluminacion buscar_uniforms_iluminacion(const Shader& programa,
     u.crepusculo    = programa.loc("uCrepusculo", false);    // P09, día/noche paso 3 (solo el fondo)
     u.estrellas     = programa.loc("uEstrellas", false);     // P09, día/noche paso 4 (solo el fondo)
     u.giro_estrellas = programa.loc("uGiroEstrellas", false); // ídem
+    u.radio_tierra  = programa.loc("uRadioTierra", false);   // P09, opcional 3 (fondo y terreno.vs)
 
     // Informe: cuántos usa este programa y cuáles no. Reemplaza al aviso de
     // loc(): sirve para notar un nombre mal escrito sin repetir un aviso por
@@ -39,7 +40,7 @@ UniformsIluminacion buscar_uniforms_iluminacion(const Shader& programa,
         {"uModoSuelo", u.modo_suelo}, {"uBlinnPhong", u.blinn_phong},
         {"uGamma", u.gamma}, {"uHalo", u.halo}, {"uBrilloCielo", u.brillo_cielo},
         {"uCrepusculo", u.crepusculo}, {"uEstrellas", u.estrellas},
-        {"uGiroEstrellas", u.giro_estrellas}};
+        {"uGiroEstrellas", u.giro_estrellas}, {"uRadioTierra", u.radio_tierra}};
     int usados = 0;
     std::string faltan;
     for (const auto& [n, ubicacion] : todos) {
@@ -77,4 +78,5 @@ void enviar_iluminacion(const Shader& programa, const UniformsIluminacion& u,
     programa.set_uniform(u.crepusculo, luz.crepusculo);       // P09, día/noche paso 3
     programa.set_uniform(u.estrellas, luz.estrellas);         // P09, día/noche paso 4
     programa.set_uniform(u.giro_estrellas, luz.giro_estrellas);   // ídem (mat3)
+    programa.set_uniform(u.radio_tierra, luz.radio_tierra);       // P09, opcional 3 (curvatura)
 }

@@ -150,7 +150,9 @@ La arquitectura es el **destino**; el código actual ya da pasos hacia ella:
   dependencias: solo glm; la noche y la luna; el crepúsculo: `DiaNoche` da
   solo el peso y los colores son del `Skybox`, dueño de sus degradés; las
   estrellas: `DiaNoche` da el peso y el giro del cielo, y las genera
-  `fondo.fs`, sin imágenes); sigue la curvatura.
+  `fondo.fs`, sin imágenes); opcional curvatura de la Tierra ✔ (el sistema
+  `Curvatura`, sin dependencias: solo glm; sus cuentas, en GLSL, en
+  `curvatura.glsl`, compartido por el fondo y el vertex shader del terreno).
   Ver `Practico09-Decisiones.md`.
 - **HUD**: el módulo `HUD`.
 - **Circuito / maniobras**: `CircuitState` + `GameLogic`.

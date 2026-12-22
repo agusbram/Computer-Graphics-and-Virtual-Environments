@@ -81,7 +81,7 @@ que se desarrollan los prácticos del proyecto integrador
     `O`/`P`; el sol pintado del cubemap no se mueve). La bruma se aclara hacia
     el sol en el suelo lejano y en el cielo del horizonte por igual (sin
     costura). Tecla `Y`.
-  - *Opcional: ciclo día/noche* (pasos 1, 2 y 3 de 4 ✔): el sol gira alrededor de un
+  - *Opcional: ciclo día/noche* (los 4 pasos ✔): el sol gira alrededor de un
     eje horizontal según la **hora** (sale a las 6:00, cenit a las 12:00, pasa
     por el sol pintado a las 16:00 y se pone a las 18:00), con un reloj (tecla
     `D`: detenido / un día en 2 min / en 30 s). Su color sale de la misma ley que
@@ -97,6 +97,14 @@ que se desarrollan los prácticos del proyecto integrador
     tamaños (1–2 px) y tintes distintos, aparecen con el sol entre −6° y −12°,
     giran con el sol y las nubes del cubemap las atenúan hasta un 80 %. Tecla
     `Z`. Módulo `DiaNoche`.
+  - *Opcional: curvatura de la Tierra* ✔ (solo visual: el FDM sigue plano): la
+    malla del terreno y el suelo continuado se curvan con la **misma esfera**,
+    tangente al suelo debajo del ojo. Al subir, el **horizonte baja** (2,3° a
+    5 km) y entre él y la horizontal se ve cielo; la bruma arranca en el
+    horizonte real. Las cuentas (sin perder precisión en `float`, donde
+    R² ≈ 4·10¹¹: multiplicando por el conjugado) están en el módulo `Curvatura`
+    y en `curvatura.glsl`. Tecla `F1`: real / sin / exagerada (50 veces más
+    chica, para verificar).
 
 ---
 
@@ -136,7 +144,8 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
   Blinn-Phong; `J` = color de la niebla (horizonte / gris / cielo sin niebla);
   `C` = corrección gamma (activa / apagada); `Y` = halo del sol (completo /
   solo el cielo / sin halo); `A` = tinte del crepúsculo (con / sin); `Z` =
-  estrellas (con / sin).
+  estrellas (con / sin); `F1` = curvatura de la Tierra (real / sin /
+  exagerada x50).
 - **Mouse**: botón izquierdo arrastrado = orbitar (yaw/pitch); botón derecho
   arrastrado (vertical) = acercar/alejar.
 - La consola muestra versión de driver/vendor/GLSL al arrancar.
@@ -151,7 +160,8 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 ├── assets/
 │   ├── shaders/            # fuentes GLSL externos (SIN #version: la agrega Shader, P09):
 │   │                       #   iluminacion.glsl (código COMÚN: luz Phong + niebla exponencial + gamma) — P09
-│   │                       #   terreno.*  (morph del LOD + pasto + luz + niebla) — P08/P09
+│   │                       #   curvatura.glsl  (código COMÚN de la curvatura: fondo y vertex del terreno) — P09
+│   │                       #   terreno.*  (morph del LOD + curvatura + pasto + luz + niebla) — P08/P09
 │   │                       #   aeronave.* (material + chapa/camuflaje + luz + niebla) — P08/P09
 │   │                       #   fondo.*    (cielo cubemap/degradé con niebla en el horizonte + suelo continuado iluminado) — P08/P09
 │   │                       #   solid.*    (OBSOLETOS: la versión del P07, ya no se cargan)
@@ -168,6 +178,7 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │       ├── ShaderSource.h      # fuente de un programa: lista de archivos por etapa (P09)
 │       ├── Iluminacion.h/.cpp  # sol + niebla de la escena: un solo lugar en la CPU (P09)
 │       ├── DiaNoche.h/.cpp     # reloj del día: el sol gira, se calienta y se apaga; la noche, la luna, el crepúsculo y las estrellas (P09, opcional)
+│       ├── Curvatura.h/.cpp    # curvatura de la Tierra: caída, horizonte, rayo contra la esfera, sin perder precisión (P09, opcional 3)
 │       ├── Primitives.h/.cpp   # cube(), cylinder(), cone() (ápice por gajo, P09) y sphere() (opcional)
 │       ├── Aircraft.h/.cpp     # modelo de la aeronave: piezas + locales + pose (+ material por apariencia, P09)
 │       ├── Material.h          # {kd, ks, ns}: coeficientes de Phong de una pieza (P09)
@@ -186,7 +197,8 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │   ├── main_test_rm.cpp        # test standalone del ResourceManager
 │   ├── main_test_primitives.cpp# verificación de winding por producto vectorial
 │   ├── main_test_normales.cpp  # normales: borde x 2 del terreno, ápice del cono, matriz normal (P09)
-│   └── main_test_dia_noche.cpp # día/noche: recorrido, reloj, color del sol, hora como texto, noche, luna, crepúsculo y estrellas (P09)
+│   ├── main_test_dia_noche.cpp # día/noche: recorrido, reloj, color del sol, hora como texto, noche, luna, crepúsculo y estrellas (P09)
+│   └── main_test_curvatura.cpp # curvatura: caída, horizonte, rayo contra la esfera, normal, malla = suelo continuado (P09)
 ├── third_party/
 │   ├── glad/               # cargador de funciones OpenGL
 │   ├── FastNoiseLite/      # ruido procedural para el heightmap (Práctico 07)
@@ -334,6 +346,23 @@ del mapa de estrellas). 61 verificaciones.
 ```bash
 g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp \
     -o build/test_dia_noche && ./build/test_dia_noche
+```
+
+`tests/main_test_curvatura.cpp` (Práctico 09, opcional curvatura de la Tierra)
+verifica las cuentas sin abrir una ventana: los **modos** de `F1`, la **caída**
+de la malla (0 debajo del ojo, 51 m en el borde del clipmap), el **horizonte**
+(1,0° a 1 km, 2,3° a 5 km, 3,2° a 10 km, y su seno es justo donde el rayo
+empieza a tocar el suelo), el **rayo** contra la esfera (toca debajo del
+horizonte real y no encima; el punto está sobre la esfera), la **normal**
+inclinada y que la malla y el suelo continuado **coinciden** (el vértice que
+baja queda sobre la esfera y el rayo hacia él lo toca ahí mismo). Compara con
+números contra las fórmulas "del libro" en `float`: la caída se equivoca 18 cm
+y, volando a 5 m del suelo, la distancia al suelo, 1,6 a 2,9 %. 30
+verificaciones.
+
+```bash
+g++ -std=c++17 -Wall -Wextra -I./src src/core/Curvatura.cpp tests/main_test_curvatura.cpp \
+    -o build/test_curvatura && ./build/test_curvatura
 ```
 
 ## Armado de la aeronave (Práctico 04)
@@ -522,6 +551,7 @@ Se hace **parte por parte**. Hecho hasta ahora:
 | **Opcional (día/noche, paso 2):** `DiaNoche`, `Iluminacion`, `main.cpp`, `fondo.fs` | La noche: `brillo_cielo()` (1 de día, ~4 % azulado desde −12°) multiplica al cielo (`uBrilloCielo`, en `fondo.fs`), a la niebla y al ambiente (en `main`). De noche la luz directa es la **luna llena**, opuesta al sol (`luz_directa()`): la misma luz direccional, ~8 % y azulada; el halo la dibuja. |
 | **Opcional (día/noche, paso 3):** `DiaNoche`, `Skybox`, `Iluminacion`, `main.cpp`, `fondo.fs` | El crepúsculo: `peso_crepusculo()` (0 desde 10°, 0,8 de 0° a −4°, 0 desde −12°). El `Skybox` arma un segundo degradé 1D (naranja rosado → azul oscuro, con `armar_degrade`, la misma función que el del P08); `fondo.fs` mezcla el cielo hacia él (`uCrepusculo`) antes del brillo, y `main` mezcla la niebla hacia su horizonte con el mismo peso. Tecla `A`. |
 | **Opcional (día/noche, paso 4):** `DiaNoche`, `Iluminacion`, `iluminacion.glsl`, `main.cpp`, `fondo.fs` | Las estrellas: `peso_estrellas()` (0 hasta −6°, 1 desde −12°) y `giro_estrellas()` (el giro del sol al revés, para que giren con él) van a `uEstrellas` y `uGiroEstrellas`. `fondo.fs` las genera con `estrellas(d, cubo)`: una grilla 3D de celdas de 1,43° y el *hash* PCG3D (~2000, brillo `u⁴`, gaussiana de 1–2 px, tinte azulado o amarillento), atenuadas por las nubes según `B − R` del cubemap (hasta 80 %). Se suman después del brillo y antes del halo y la niebla. Tecla `Z`. |
+| **Opcional (curvatura de la Tierra):** `Curvatura` (nuevo), `curvatura.glsl` (nuevo), `fondo.fs`, `terreno.vs`, `Iluminacion`, `main.cpp` | La misma esfera, tangente al suelo debajo del ojo, para la malla (cada vértice baja `caida(r)` y su normal se inclina) y para el suelo continuado (el rayo choca con la esfera). Entre el horizonte real y la horizontal, cielo (el del horizonte, fundido con su promedio); la bruma y las estrellas llegan hasta el horizonte real; el borde, suavizado. Fórmulas estables en `float` (con el conjugado). Uniform `uRadioTierra`, tecla `F1`. |
 
 - **Parte 1 = reorganización:** la imagen sale igual que en el P08 (verificado con capturas). La niebla sigue siendo lineal hasta la Parte 4.
 - **Parte 2 = el terreno iluminado:** verificado con los tres modos de `B` desde la misma cámara, el sol bajo y alto, el brillo igual a los dos lados del borde malla/suelo continuado y la normal como color en el borde de los anillos (con capturas en `docs-p09/img/`).
@@ -529,6 +559,7 @@ Se hace **parte por parte**. Hecho hasta ahora:
 - **Parte 4 = la niebla exponencial:** verificado con la niebla gris (aparece la franja), el cielo sin niebla (vuelve la línea del P08), el borde del clipmap con y sin niebla, y el contraste del terreno medido a varias alturas.
 - **Parte 5 = la corrección gamma:** verificado con la misma vista con y sin `C` (el cielo sale igual: diferencia media 0,04 sobre 255), el avión con sus tres apariencias, y las dos fallas de la guía provocadas a propósito en una copia de los shaders (cielo lavado, franja en el horizonte). El ambiente y la visibilidad se eligieron midiendo varias opciones sobre el mismo cuadro.
 - **Opcional: halo del sol:** verificado sobre el degradé (disco de ~29 px medido), con el sol bajo (dos soles con `O`/`P`; sin costura en el horizonte con los tres modos de `Y`), con `J` en gris (la franja sigue apareciendo) y en la vista normal (de espaldas al sol no cambia nada).
+- **Opcional: curvatura de la Tierra:** verificado con el test (30 de 30); a 5 km sin niebla (el suelo termina 30 px más abajo que con la Tierra plana: 2,3°), con la Tierra exagerada y los colores por nivel (la malla empalma con el suelo continuado sin escalón ni borde de luz: 2,8 niveles de diferencia), con niebla (hasta 9 niveles: es sutil), el sol de las 18:00 visible en la franja de cielo y a 200 m (la vista casi no cambia).
 - **Opcional: día/noche, paso 4:** verificado con el test (61 de 61), la noche con y sin `Z` (80 estrellas visibles en la vista, 941 píxeles distintos), la aparición de 18:20 a 19:00, el cielo girado a las 21:00, las nubes que las atenúan, la luna que las tapa, el degradé (`K`, las mismas estrellas en los mismos lugares) y un zoom de los tamaños (1–2 px) y los tintes.
 - **Opcional: día/noche, paso 3:** verificado con el test (55 de 55), el atardecer de a 20 minutos con y sin `A` (el horizonte medido coincide con la cuenta de la niebla: sin franja), el lado opuesto al sol, el cenit (azul oscuro) y el degradé (`K`).
 - **Opcional: día/noche, paso 2:** verificado con el test (49 de 49), el anochecer de a 20 minutos del lado del sol pintado (cielo, niebla y terreno bajan juntos, sin franja, hasta el azul marino de las 19:00), la luna del otro lado (sale naranja a las 18:20, blanca a las 19:00, celeste a las 21:00), el reflejo de la luna en el avión de metal, el contraste del relieve de noche y las teclas `C`, `J` e `Y` de noche.
@@ -542,9 +573,9 @@ Ver [`Practico09-Decisiones.md`](Practico09-Decisiones.md) y [`Practico09-Consul
 - [`Arquitectura-Proyecto.md`](Arquitectura-Proyecto.md) — arquitectura en capas
   del proyecto (aplicación / sistemas / datos), destino del simulador.
 - [`Practico09-Decisiones.md`](Practico09-Decisiones.md) — iluminación y niebla:
-  las 41 decisiones de diseño (15 antes de implementar, 2 al empezar la Parte 3,
-  2 en la Parte 5, 5 del halo del sol, 7 del día/noche, 3 del crepúsculo y 7 de
-  las estrellas) y cada parte hecha
+  las 47 decisiones de diseño (15 antes de implementar, 2 al empezar la Parte 3,
+  2 en la Parte 5, 5 del halo del sol, 7 del día/noche, 3 del crepúsculo, 7 de
+  las estrellas y 6 de la curvatura) y cada parte hecha
   (Parte 1: código GLSL común, `#version` y `#line`, struct `Iluminacion`;
   Parte 2: el terreno iluminado, material del suelo, normales del clipmap;
   Parte 3: el avión iluminado, material, matriz normal, ápice del cono;
@@ -552,7 +583,9 @@ Ver [`Practico09-Decisiones.md`](Practico09-Decisiones.md) y [`Practico09-Consul
   Parte 5: corrección gamma, qué se convierte, reajuste de la luz y la niebla;
   opcional 1: halo del sol, los dos soles, la bruma hacia el sol;
   opcional 2: día/noche, la hora como ángulo, el color del sol por el aire, la
-  noche y la luna, el crepúsculo y las estrellas).
+  noche y la luna, el crepúsculo y las estrellas; opcional 3: la curvatura de
+  la Tierra, el horizonte que baja, el "conjugado" para no perder precisión, la
+  malla y el suelo continuado con la misma esfera).
 - [`Practico09-Consultas.md`](Practico09-Consultas.md) — FAQ del P09.
 - [`Practico08-Decisiones.md`](Practico08-Decisiones.md) — texturas y cielo:
   `ImageData`/`load_image` (flip, RGBA, `unload_image`), módulo `Texture` (4 etapas

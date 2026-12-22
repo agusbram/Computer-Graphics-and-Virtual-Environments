@@ -129,7 +129,8 @@ ImageData armar_degrade(const glm::vec3& horizonte, const glm::vec3& cenit)
 void Skybox::init(const ShaderSource& fuente, const std::array<const ImageData*, 6>& caras)
 {
     // --- Programa de shaders del fondo ---------------------------------------
-    // P09: el fuente es #version + iluminacion.glsl + fondo.fs (lo pide main).
+    // P09: el fuente es #version + iluminacion.glsl + fondo.fs (lo pide main);
+    // desde la curvatura (opcional 3), con curvatura.glsl antes de fondo.fs.
     if (!shader_.compile_from_source(fuente)) {
         throw std::runtime_error("Skybox: el programa del fondo no compiló");
     }

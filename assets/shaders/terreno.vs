@@ -16,6 +16,13 @@
 // Práctico 09 (Parte 2): manda también la NORMAL EN MUNDO (vNormalMundo), y el
 // geomorphing ahora mueve la normal además de la altura (ver main()).
 //
+// Práctico 09, opcional 3 — la CURVATURA DE LA TIERRA (decisión 42): cada
+// vértice BAJA según su distancia horizontal al ojo (caida) y su normal se
+// INCLINA con la esfera (inclinar_normal). Son las MISMAS cuentas y la MISMA
+// esfera que usa el suelo continuado (fondo.fs): por eso este vertex shader se
+// arma con dos archivos, #version + curvatura.glsl + terreno.vs (la lista está
+// en main.cpp), y en el borde de la malla no queda escalón ni borde de luz.
+//
 // Atributos (armados por Mesh::load):
 //   location 0 -> aPos          posición LOCAL del vértice en su nivel del clipmap
 //   location 1 -> aNormal       normal de ESTE nivel (diferencias centrales, Terrain.cpp)
@@ -56,6 +63,14 @@ uniform vec3 uMorph;
 // en lugar de "cuántas copias entran en la malla" se dice "cuánto mide una".
 // Con 5 u = 50 m, el pasto se repite cada 50 m (la referencia de la guía).
 uniform float uTamTesela;
+
+// P09, opcional 3 (la curvatura): la posición del OJO en mundo (origen
+// flotante), para medir la distancia horizontal de cada vértice al ojo. Es el
+// MISMO uOjo del código común de los fragment shaders (iluminacion.glsl): en
+// un mismo programa, un uniform declarado en dos etapas con el mismo nombre y
+// tipo es UNO solo, y recibe el valor que manda Iluminacion. (uRadioTierra, el
+// radio de la Tierra, viene de curvatura.glsl, que se pega antes de este archivo.)
+uniform vec3 uOjo;
 
 void main()
 {
@@ -106,6 +121,32 @@ void main()
     // sistema con ORIGEN FLOTANTE (el avión en el origen): uModel traslada el
     // nivel a (esquina - avión). Es el mismo sistema del ojo (uOjo) y del sol.
     vec4 posMundo = uModel * vec4(pos, 1.0);
+
+    // --- Curvatura de la Tierra (P09, opcional 3; decisión 42) -----------------
+    // La Tierra es una esfera que toca el suelo justo debajo del OJO (la misma
+    // del suelo continuado, fondo.fs). A una distancia HORIZONTAL r del ojo, la
+    // esfera ya bajó caida(r): el vértice baja eso, en vertical. Sus (x, y) y
+    // su (u, v) no cambian, así que la textura sigue igual y empalma con la del
+    // suelo continuado. Debajo del ojo (y del avión, que está casi ahí) r ≈ 0
+    // y no baja nada: la altura sobre el terreno no cambia.
+    // Ejemplos con el radio real: a 1 km (100 u), 8 cm; a 10 km, 7,8 m; en el
+    // borde del clipmap (2560 u = 25,6 km), 51 m. Con la Tierra exagerada (F1),
+    // 2,6 km en el borde.
+    // La NORMAL se inclina con el mismo giro que lleva (0, 0, 1) a la vertical
+    // local (0,23° en el borde con el radio real, 11,6° con el exagerado). La
+    // normal n de arriba no es unitaria (es una mezcla del morph), pero un giro
+    // no cambia largos y el fragment shader igual la normaliza.
+    // ¿No se abren grietas entre los anillos del clipmap? En el borde de un
+    // anillo, el vértice fino del medio de un lado grueso queda sobre la recta
+    // entre los dos vértices gruesos (el morph), pero la caída es una curva: la
+    // diferencia es paso² / (8R): con el paso más grande (40 u), 3 mm (16 cm
+    // con la exagerada). Ese borde está a ~1,3 km, donde un píxel mide ~17 m:
+    // no se ve.
+    // Sin curvatura (F1), caida = 0 y la normal no cambia: lo de antes.
+    vec2 desde_el_ojo = posMundo.xy - uOjo.xy;            // desplazamiento horizontal desde el ojo (u)
+    posMundo.z  -= caida(length(desde_el_ojo));             // baja con la esfera
+    vNormalMundo = inclinar_normal(n, desde_el_ojo);        // y se inclina con ella
+
     vPosMundo     = posMundo.xyz;
     gl_Position   = uProjection * uView * posMundo;   // salida obligatoria: posición en recorte
 }

@@ -30,7 +30,7 @@ Mejorar la apariencia de la escena con **iluminación** y **niebla**:
 | 5 | Corrección gamma (y reajuste de la luz y la niebla) | ✔ hecha (25-nov) |
 | Opcional 1 | Halo del sol (y la bruma que se aclara hacia el sol) | ✔ hecho (26-nov) |
 | Opcional 2 | Ciclo día/noche, en 4 pasos. Paso 1: el sol que se mueve (reloj, recorrido, color y apagado). Paso 2: la noche (cielo, niebla y ambiente más oscuros, y la luna). Paso 3: el tinte del crepúsculo. Paso 4: las estrellas | ✔ los 4 pasos: 1 (26-nov), 2 (27-nov), 3 y 4 (20-dic) |
-| Opcional 3 | Curvatura de la Tierra | sigue |
+| Opcional 3 | Curvatura de la Tierra (el horizonte que baja al subir; solo visual), en 3 partes: el módulo `Curvatura` y la tecla `F1`; el suelo continuado contra una esfera; la malla que baja y se inclina | ✔ hecha (21-dic) |
 
 La **presentación de avance** es el viernes 27 de noviembre. El objetivo es llegar con las Partes 1 a 5.
 
@@ -125,6 +125,19 @@ Son los puntos que la decisión 30 no fijaba. La 39 **reemplaza** lo que la 30 d
 | 39 | ¿Y las nubes del cubemap? | **Estrellas en todo el cielo; las nubes las atenúan, hasta el 80 %.** Cuánta nube hay sale del color del cubemap: cuánto más azul que rojo es (`B − R`: cielo limpio ~49, bruma ~20, nube espesa ~2, en 0–255). `visibilidad = 1 − 0,8 · nube`. | Lo pidió el usuario: que se vean en todos lados y que las nubes tapen una parte, no todo. Una nube espesa deja un 20 % (las brillantes se adivinan), la bruma ~50 % y el cielo limpio, todo. Repite el criterio de la decisión 33 (máximo 80 %). Cerca del horizonte la foto es más pálida (bruma, `B − R` ≈ 28) y las estrellas se atenúan un poco, como en la realidad. Sobre el degradé (tecla `K`) no hay nubes: brillo completo. |
 | 40 | ¿Titilan? | **No**: brillo fijo. | Desde un avión en altura titilan poco. Y un titileo buscado se confundiría con el parpadeo por error al mover la cámara, que es justo lo que hay que evitar. Se puede agregar después. |
 | 41 | ¿Tecla de verificación? | **`Z`**: con / sin estrellas. | Como `Y` y `A`: muestra qué agrega. Era una de las teclas libres. |
+
+### Decisiones del opcional 3, la curvatura de la Tierra (21-dic)
+
+No la pide la guía: es la mejora anotada en `Practico09-Pendientes.md` (sección 8). Es **solo visual**: el FDM sigue volando sobre una Tierra plana (la consigna no deja tocar su física). Se eligieron todas las recomendadas.
+
+| # | Pregunta | Decisión | Por qué |
+|---|---|---|---|
+| 42 | ¿Qué se curva? | **Todo, con la misma esfera:** el suelo continuado (el rayo choca contra una esfera de radio R, tangente al suelo debajo del ojo) y la malla del terreno (cada vértice baja según su distancia horizontal al ojo), cada uno con **su posición y su normal**. | Si la malla y el suelo continuado usaran cuentas distintas, en el borde de la malla quedaría un escalón (51 m) o un borde de luz. Con el radio real la normal de la malla casi no cambia (0,23° en el borde), pero con la curvatura exagerada (decisión 46) cambia 11,6°. Se descartaron curvar solo el suelo continuado y curvar la normal solo en él (lo anotado en los pendientes). |
+| 43 | ¿Qué se pinta entre el horizonte real y la altura del ojo? | **El cielo del horizonte, "estirado" hacia abajo:** el cubemap leído a 0° de elevación, la bruma pálida (191, 204, 227). | En la realidad ahí se ve cielo, y cerca del horizonte es justamente esa bruma. El cubemap tiene debajo del horizonte el **reflejo** del cielo (un espejo de agua, con nubes y hasta el sol reflejados): un lago que no existe en la escena. El degradé (`K`) y el del crepúsculo ya usan el color del horizonte debajo de 0°. *(Ajuste al probarla: repetir solo la fila del horizonte hacía rayas verticales, porque cada nube del horizonte se estiraba como una cortina. En el primer grado por debajo de la horizontal se funde con el color promedio del horizonte, el mismo de la niebla y del degradé del P08.)* |
+| 44 | ¿Dónde arranca la bruma del cielo (la mezcla con la niebla de la Parte 4)? | **En el horizonte real** (a 5 km, de −2,3° a +3,4°), no a la altura del ojo. | La bruma es más espesa mirando justo al horizonte real: esa visual cruza el aire más denso, el de abajo. Además, con la niebla prendida es lo único que hace visible la curvatura: a 5 km, todo lo que está a menos de ~10° debajo del horizonte ya es más de 94 % niebla, con el plano y con la esfera. A 2° sobre la horizontal, el cielo pasa de 72 % niebla a 16 %. |
+| 45 | ¿El sol se pone más tarde visto desde arriba? | **No:** `DiaNoche` lo apaga como siempre (entre +1° y −1°). | `DiaNoche` no sabe la altura y así queda simple y probado (decisiones 27, 28 y 31). En la realidad, desde 5 km el sol se ve ~9 minutos más; ese tramo cae dentro de la bruma espesa del horizonte. Queda como limitación conocida. |
+| 46 | ¿Tecla de verificación? | **`F1`, con tres modos:** real (6371 km) / sin curvatura (la Tierra plana de antes) / **exagerada**: una Tierra 50 veces más chica (127 km). | Con el radio real, que la malla y la esfera coincidan no se puede comprobar a ojo (51 m a 25 km, bajo la niebla); con la exagerada, a 5 km el horizonte baja 16° y cualquier diferencia salta a la vista (como el modo "trampa" de los mipmaps, `I`). En la defensa muestra el efecto en un segundo. |
+| 47 | ¿Dónde van las cuentas y cómo se prueban? | **Un módulo nuevo, `Curvatura.h/.cpp`** (solo glm, como `DiaNoche`), y un **test nuevo**, `tests/main_test_curvatura.cpp`. Los shaders repiten las mismas fórmulas, comentadas. *(Al implementarlo: en GLSL quedaron escritas una sola vez, en un archivo común nuevo, `curvatura.glsl`, que se pega en el fondo y en el vertex shader del terreno.)* | Las cuentas quedan probadas sin ventana. El test muestra con números por qué las fórmulas "del libro" fallan en `float` (R² ≈ 4·10¹¹): la caída de la malla se equivoca 18 cm y, volando a 5 m del suelo, la distancia al suelo continuado se equivoca 1,6 a 2,9 %; las estables, nada. |
 
 ---
 
@@ -1677,6 +1690,164 @@ g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_n
 
 ---
 
+## Opcional 3 — La curvatura de la Tierra (decisiones 42 a 47)
+
+No la pide la guía: es la mejora anotada en `Practico09-Pendientes.md` (sección 8). **Solo visual**: el FDM sigue volando sobre una Tierra plana (la consigna no deja tocar su física).
+
+### El problema
+
+Pasado el borde del clipmap, el suelo continuado era un **plano infinito**, y la línea donde un plano infinito se junta con el cielo está **siempre a la altura del ojo**. Al subir, el horizonte no bajaba: no se notaba la altura. En la realidad la Tierra es una esfera y el horizonte baja:
+
+| Altura del ojo | Cuánto baja el horizonte | A qué distancia está | En pantalla (45°, 600 px) |
+|---|---|---|---|
+| 150 m | 0,4° | 44 km | ~5 px |
+| 1 km | 1,0° | 113 km | ~13 px |
+| 5 km | 2,3° | 252 km | ~29 px |
+| 10 km | 3,2° | 357 km | ~40 px |
+
+(Calculado con el módulo `Curvatura`; la consola lo informa al arrancar.)
+
+### Resumen de lo que se agregó
+
+| Pieza | Qué cambió |
+|---|---|
+| `src/core/Curvatura.h/.cpp` (nuevo) | Las cuentas, como funciones puras (solo glm, como `DiaNoche`): `radio_tierra(modo)`, `caida(r, R)`, `vertical_local`, `inclinar_normal`, `horizonte_depresion_grados`, `horizonte_distancia`, `horizonte_seno` y `distancia_al_suelo` (el rayo contra la esfera). |
+| `tests/main_test_curvatura.cpp` (nuevo) | 30 verificaciones (el quinto test): los modos, la caída, el horizonte, el rayo, la normal y que la malla y el suelo continuado coinciden. Compara con números contra las fórmulas "del libro". |
+| `assets/shaders/curvatura.glsl` (nuevo) | Las **mismas** cuentas en GLSL, escritas una sola vez, y el uniform `uRadioTierra`. Es un segundo archivo común: se pega en el **fragment** shader del fondo y en el **vertex** shader del terreno (las listas, en `main.cpp`). |
+| `fondo.fs` | El suelo continuado choca con la **esfera** y su normal es la de la esfera; entre el horizonte real y la horizontal se ve cielo; la bruma y las estrellas llegan hasta el horizonte real; el borde del horizonte, suavizado. |
+| `terreno.vs` | Cada vértice **baja** `caida(r)` y su normal se **inclina** con la esfera. |
+| `Iluminacion.h/.cpp` | Campo `radio_tierra` → uniform `uRadioTierra` (15 uniforms). Lo usan dos programas que tienen que coincidir, como el halo o la gamma. |
+| `main.cpp` | La tecla **`F1`** (real / sin / exagerada); la consola dice cuánto baja el horizonte a la altura del ojo (con `F1` y en el informe `[altura]` de RePag/AvPag) y la tabla de arriba al arrancar. |
+
+### La geometría
+
+La Tierra es una esfera de radio R que **toca el suelo justo debajo del ojo** (el suelo = el plano a la altura media del terreno, el mismo del suelo continuado). Todo se mide desde el ojo: `h` = altura del ojo sobre ese suelo, `r` = distancia horizontal de un punto al ojo.
+
+- **La caída** (la malla): a la distancia horizontal `r`, la esfera está `R − √(R² − r²)` por debajo del plano. Con el radio real: 8 cm a 1 km, 7,8 m a 10 km y **51 m en el borde del clipmap** (25,6 km).
+- **El horizonte:** la visual que roza la esfera es tangente a ella y forma un triángulo rectángulo con el centro: hipotenusa `R + h`, catetos `R` y `√(h·(2R + h))`. De ahí sale cuánto baja, `tan θ = √(h·(2R + h)) / R`, y a qué distancia está, `√(h·(2R + h))`.
+- **El rayo** (el suelo continuado): el punto `ojo + t·d` está sobre la esfera cuando `t² + 2·b·t + c = 0`, con `b = (R + h)·d.z` y `c = h·(2R + h)`. Si `b ≥ 0` (el rayo no baja) o `b² < c` (pasa por encima de la esfera), no la toca: es cielo. El borde exacto entre las dos cosas es `d.z = −√c / (R + h)`, el seno del horizonte real.
+- **La normal:** la de la esfera en el punto, la **vertical local**, `(x, y, √(R² − r²)) / R`. La de la malla se inclina con el giro más corto que lleva `(0, 0, 1)` a esa vertical (fórmula de Rodrigues): una cara horizontal queda mirando a la vertical local y una ladera conserva su inclinación respecto de ella. En el borde del clipmap son 0,23° con el radio real.
+
+### El cuidado numérico: el "conjugado"
+
+R = 637 100 u y R² ≈ 4·10¹¹. Un `float` guarda unas 7 cifras: entre dos `float` de ese tamaño hay **32 768**. Las fórmulas del libro restan dos números enormes casi iguales y pierden las cifras. Se reescriben multiplicando por el **conjugado**, para sumar en lugar de restar:
+
+| Cuenta | Del libro | Estable (la que se usa) |
+|---|---|---|
+| Caída | `R − √(R² − r²)` | `r² / (R + √(R² − r²))` |
+| El término `c` del rayo | `(R + h)² − R²` | `h·(2R + h)` |
+| La raíz chica del rayo | `−b − √(b² − c)` | `c / (−b + √(b² − c))` |
+
+El test lo muestra con números, en `float`:
+
+| Caso | Exacta | Estable | Del libro |
+|---|---|---|---|
+| Caída en el borde del clipmap | 5,143326 u | 5,143326 u | 5,125 u (**18 cm** de error, y solo se mueve de a escalones de 6 cm) |
+| Ojo a 5 m del suelo, mirando 45° abajo | 0,707107 u | 0,707107 u | 0,71875 u (**1,6 %**) |
+| Ojo a 5 m del suelo, mirando 5° abajo | 5,737151 u | 5,737151 u | 5,902344 u (**2,9 %**) |
+
+Con el ojo a 5 km el error del libro es chico (0,003 %): el problema aparece al **volar bajo**, donde la distancia al suelo saltaría de a escalones al subir y bajar.
+
+### El fondo (`fondo.fs`)
+
+1. **El suelo continuado choca con la esfera** (`distancia_al_suelo`). Su punto visto, `ojo + t·d`, se pinta con la textura en su posición horizontal (la malla baja sus vértices en vertical sin cambiarles `x, y` ni la `u, v`: la textura sigue empalmando) y se ilumina con la **normal de la esfera**.
+2. **Entre el horizonte real y la horizontal, cielo** (decisión 43). El cubemap tiene debajo del horizonte un **reflejo** del cielo (un espejo de agua, con nubes y sol dados vuelta), así que se lo lee como mucho hasta **0,3° sobre la horizontal**, y más abajo se repite ese color. *Ajuste al probarlo:* repetir una sola fila hacía **rayas verticales** (cada nube del horizonte se estiraba como una cortina); por eso en el primer grado por debajo de la horizontal se **funde con el color promedio del horizonte**, el del degradé del P08 en `s = 0`, que es el mismo de la niebla. Medido: la franja sale pareja (desvío 0 a lo largo de una fila).
+3. **La bruma del cielo arranca en el horizonte real** (decisión 44): `1 − smoothstep(z_h, z_h + 0,10, d.z)`, con `z_h` el seno del horizonte real (−0,0396 a 5 km). En el horizonte real vale 1 y el cielo coincide con el suelo más lejano, que ahí ya es pura niebla: sin línea.
+4. **Las estrellas** llegan hasta el horizonte real (`step(z_h, d.z)`).
+5. **El borde del horizonte, suavizado.** Con curvatura, en pantalla el horizonte es una línea apenas **curva** (está debajo de la horizontal y la perspectiva lo curva), y elegido píxel por píxel salía escalonado. El MSAA no lo arregla (solo suaviza los bordes de los triángulos; este lo dibuja el shader, como el disco del sol, decisión 21). Se mide a cuántos píxeles del borde está cada píxel (`(z_h − d.z) / fwidth(d.z)`) y en el píxel del borde se mezclan suelo y cielo según cuánto lo cubre el suelo. Para eso, los píxeles apenas por encima del borde se pintan con el suelo del horizonte (a la distancia `√(h·(2R + h))`).
+
+Sin curvatura (`F1`), `uRadioTierra = 0`: el suelo es el plano de antes, `z_h = 0`, el cubemap se lee como antes y la bruma arranca en la horizontal.
+
+### La malla (`terreno.vs`)
+
+Cada vértice baja `caida(r)`, con `r` = su distancia horizontal al ojo (`uOjo`, el mismo del código común), y su normal se inclina con `inclinar_normal`. El vertex shader se arma con `curvatura.glsl` + `terreno.vs`: las cuentas son **las mismas** que las del fondo, escritas una sola vez.
+
+- **Debajo del ojo no baja nada:** el avión está a 120 m del ojo (la cámara), donde la caída es de 1 mm. La altura sobre el terreno no cambia.
+- **¿Grietas entre los anillos del clipmap?** En el borde de un anillo, el geomorphing deja el vértice fino sobre la recta entre dos vértices gruesos, pero la caída es una curva: la diferencia es `paso² / (8R)`. Con el paso más grande (40 u), **3 mm** (16 cm con la exagerada), a ~1,3 km del ojo, donde un píxel mide ~17 m. No se ve. (Y si se abriera, mostraría el suelo continuado de atrás, que es la misma esfera.)
+- **El plano lejano** (3000 u) ya recortaba las esquinas del clipmap (3620 u); con curvatura sigue igual, y donde la malla no llega dibuja el suelo continuado, con la misma esfera.
+
+### La tecla F1 (decisión 46)
+
+Recorre **real** (6371 km) → **sin curvatura** (la Tierra plana de antes) → **exagerada** (127 km, 50 veces más chica) → real. La exagerada es para verificar: con el radio real, que la malla y el suelo continuado coinciden no se ve a ojo; con esta, a 5 km el horizonte baja 16° y cualquier escalón o borde de luz saltaría a la vista. La consola dice cuánto baja el horizonte con el ojo a la altura de ahora:
+
+```
+[F1] curvatura: SIN curvatura (la Tierra plana de antes): el horizonte queda a la altura del ojo
+[F1] curvatura: EXAGERADA (R = 127 km, 50 veces mas chica: para verificar): con el ojo a 4950 m sobre el suelo, el horizonte baja 15.7 grados y esta a 36 km
+[F1] curvatura: REAL (R = 6371 km): con el ojo a 4950 m sobre el suelo, el horizonte baja 2.3 grados y esta a 251 km
+```
+
+### Verificación
+
+**1. Sin niebla (`N`), a 5 km, plana y real** (recortes a tamaño real):
+
+![La curvatura sin niebla: plana y real](docs-p09/img/33-curvatura-sin-niebla.jpg)
+
+- **Plana:** el suelo llega hasta la línea de la horizontal.
+- **Real:** el suelo termina **30 px más abajo** (medido; la cuenta da 2,3° ≈ 29 px). Entre los dos, la franja de cielo pálido, pareja. El borde del suelo, suave y apenas curvo.
+
+**2. La Tierra exagerada (`F1`), sin niebla:**
+
+![La Tierra exagerada, normal y con colores por nivel](docs-p09/img/34-curvatura-exagerada.jpg)
+
+- Un "planeta chico": a 5 km el horizonte baja 16° y se ve redondo.
+- **Con los colores por nivel (`L`):** el anillo más grueso de la malla (azul) llega casi hasta el horizonte, y en algunos tramos queda una tira de suelo continuado (pasto). **No hay escalón ni borde de luz** entre los dos: medido sobre 333 columnas donde se tocan, la diferencia media es de 2,8 niveles de 255 (por ejemplo, (84, 112, 25) contra (83, 111, 25)).
+- Antes de curvar la malla (parte 2), en el mismo lugar se veía el borde recto de la malla plana con el cielo detrás: es lo que la exagerada tenía que mostrar.
+
+**3. Con niebla, a 5 km, plana y real:**
+
+![La curvatura con niebla: plana y real](docs-p09/img/35-curvatura-con-niebla.jpg)
+
+- Debajo de la horizontal, la imagen es **idéntica** (todo es niebla). Encima, la bruma arranca más abajo y deja ver un poco más el cielo: hasta **9 niveles** de diferencia. Con la niebla de 10 km, la curvatura es **sutil** (decisión 44: es lo único que la hace visible con niebla).
+
+**4. El atardecer, a 5 km:**
+
+![El sol a las 18:00, plana y real](docs-p09/img/36-curvatura-atardecer.jpg)
+
+- A las 18:00 el sol está a −0,2°. Con la Tierra plana queda **tapado** por el suelo; con la real se ve, rojizo, en la franja de cielo entre el horizonte real y la horizontal (como desde un avión de verdad). Se apaga a −1° (decisión 45), un poco antes de llegar al horizonte real.
+
+**5. Además:**
+- **A la altura de arranque (~200 m)** la vista casi no cambia: real contra plana, la diferencia está solo en el terreno lejano (10 a 25 km), que baja unos metros y toma un poco más de niebla: 2 a 5 niveles (algún píxel suelto de hasta 16, en el contorno de una loma).
+- `tests/main_test_curvatura.cpp`: **30 de 30**. Los otros cuatro tests siguen pasando y `make clean && make` compila sin advertencias.
+- El informe de los uniforms:
+
+```
+[luz]    terreno: usa 10 de 15 uniforms de la escena (no usa: uBlinnPhong, uBrilloCielo, uCrepusculo, uEstrellas, uGiroEstrellas)
+[luz]    aeronave: usa 9 de 15 uniforms de la escena (no usa: uModoSuelo, uBrilloCielo, uCrepusculo, uEstrellas, uGiroEstrellas, uRadioTierra)
+[luz]    fondo: usa 13 de 15 uniforms de la escena (no usa: uOjo, uBlinnPhong)
+curvatura: Tierra de 6371 km de radio (solo visual: el FDM sigue plano); el horizonte baja 1.0 grados a 1 km (horizonte a 113 km), 2.3 grados a 5 km (horizonte a 252 km), 3.2 grados a 10 km (horizonte a 357 km); F1 cambia el modo (real / sin / exagerada x50)
+```
+
+### Lo que hay que saber
+
+- **Es solo visual:** el FDM sigue con la Tierra plana. La altura que informa el FDM es sobre el plano, no sobre la esfera (debajo del avión dan lo mismo).
+- **El sol no se pone más tarde visto desde arriba** (decisión 45): desde 5 km se vería unos 9 minutos más. Ese tramo queda dentro de la bruma espesa del horizonte.
+- **Con niebla el efecto es sutil:** a 5 km todo lo que está a menos de ~10° debajo del horizonte ya es más de 94 % niebla, con el plano y con la esfera. Se ve claro sin niebla (`N`) o con la exagerada.
+- **La malla baja en vertical, no "radialmente":** con el radio real la diferencia no existe a la vista; con la exagerada, las lomas lejanas quedan apenas "verticales" en lugar de apuntar hacia afuera de la esfera.
+
+---
+
+## Cómo probarlo (curvatura)
+
+```bash
+make clean && make && ./bin/ogl-app
+```
+
+(`make clean` hace falta porque cambió `Iluminacion.h`, que incluyen varios archivos, y hay un módulo nuevo.)
+
+1. **Al arrancar,** la consola muestra la línea `curvatura: ...` con la tabla de 1, 5 y 10 km. A esa altura (~200 m) la vista es la de siempre.
+2. **Subir:** pausar (`ESPACIO`) y **mantener RePag** hasta ~5000 m (cada línea `[altura]` dice cuánto baja el horizonte). Arrastrar con el botón izquierdo hasta tener el horizonte al medio.
+3. **Sin niebla (`N`)** y **F1** para recorrer: sin curvatura, el suelo llega a la horizontal; real, termina ~30 px más abajo, con una franja de cielo pálido; exagerada, un planeta chico con el horizonte redondo.
+4. **Con la exagerada, `L`** (colores por nivel): la malla llega casi al horizonte y empalma con el suelo continuado sin escalón.
+5. **Con niebla (`N` otra vez):** real contra sin cambia poco (la bruma, más abajo).
+6. **A las 18:00** (`P`), a 5 km y en real: el disco rojizo del sol, apenas debajo de la horizontal.
+7. **El test:**
+
+```bash
+g++ -std=c++17 -Wall -Wextra -I./src src/core/Curvatura.cpp tests/main_test_curvatura.cpp -o build/test_curvatura && ./build/test_curvatura
+```
+
+---
+
 ## Lo que sigue
 
-1. **Curvatura de la Tierra:** el horizonte que baja al subir. Todavía sin decisiones: primero van las preguntas de diseño.
+Con la curvatura, **el Práctico 09 queda completo**: las Partes 1 a 5 y los tres opcionales (halo del sol, ciclo día/noche y curvatura de la Tierra). Lo que sigue es el **proyecto final** (`docs-ia/Tareas-pendientes.md`), empezando por el modelo del S-211.

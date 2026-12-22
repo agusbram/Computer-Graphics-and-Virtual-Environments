@@ -101,6 +101,21 @@
 // cuánto brilla y de qué color. Se SUMAN al cielo (son luz) después del brillo
 // del cielo (no se oscurecen con él: su peso es uEstrellas) y antes del halo
 // (el disco de la luna las tapa) y de la niebla (se funden con el horizonte).
+//
+// Opcional 3, LA CURVATURA DE LA TIERRA (decisiones 42 a 47; las cuentas, en
+// curvatura.glsl, que se pega antes de este archivo). Solo visual:
+//   - el SUELO CONTINUADO ya no es un plano: el rayo choca con una ESFERA de
+//     radio uRadioTierra, tangente al suelo debajo del ojo
+//     (distancia_al_suelo), y su normal es la de la esfera (vertical_local).
+//     Decisión 42: la malla del terreno se curva con la MISMA esfera
+//     (terreno.vs);
+//   - el HORIZONTE REAL baja: a 5 km, 2,3° por debajo de la horizontal. Entre
+//     él y la horizontal, los rayos pasan por encima de la esfera y se ve
+//     CIELO: el del horizonte, "estirado" hacia abajo (decisión 43; el
+//     cubemap tiene ahí un reflejo del cielo que no se usa);
+//   - la BRUMA del cielo (la niebla de la Parte 4) arranca en el horizonte
+//     real, no a la altura del ojo (decisión 44), y las estrellas llegan hasta él.
+// Sin curvatura (tecla F1, uRadioTierra = 0), todo queda como antes.
 // -----------------------------------------------------------------------------
 
 // ENTRADA (in): la dirección de este píxel, interpolada desde fondo.vs (en el
@@ -131,6 +146,26 @@ uniform int   uNieblaCielo;      // P09, Parte 4: 1 = el cielo se funde con la n
 // el modo del halo (uHalo, tecla Y), el brillo del cielo (uBrilloCielo,
 // día/noche paso 2), el peso del crepúsculo (uCrepusculo, paso 3) y las
 // estrellas (uEstrellas y uGiroEstrellas, paso 4) vienen de iluminacion.glsl.
+// La curvatura de la Tierra (uRadioTierra, distancia_al_suelo, vertical_local,
+// seno_horizonte; opcional 3) viene de curvatura.glsl.
+
+// Opcional 3 (decisión 43): hasta dónde se lee el CUBEMAP hacia abajo cuando
+// hay curvatura: el seno de 0,3° sobre la horizontal. Debajo del horizonte el
+// cubemap trae el REFLEJO del cielo (más claro: de (191, 204, 227) justo arriba
+// pasa a (207, 216, 231) y a (231, 241, 253), con nubes y sol reflejados). Y el
+// filtrado lineal mezcla filas vecinas: leyendo a 0,3° (2 o 3 filas por encima
+// del borde) no se cuela nada del reflejo. Más abajo se repite ese color: el
+// cielo del horizonte "estirado" hasta el horizonte real.
+const float CIELO_Z_MIN = 0.0052;   // sen(0,3°)
+
+// Opcional 3 (decisión 43, ajustada al probarla): repetir SOLO esa fila del
+// cubemap hacia abajo hacía RAYAS verticales, porque cada nube del horizonte se
+// estiraba como una cortina (se veía con la Tierra exagerada o sin niebla). Por
+// eso, en el primer grado por debajo de la horizontal, el cielo se FUNDE con el
+// color PROMEDIO del horizonte del cubemap: el del degradé del P08 en s = 0, que
+// es el mismo de la niebla (Skybox::color_horizonte). Más abajo, una bruma
+// pareja, como la que se ve de verdad mirando hacia abajo desde un avión.
+const float CIELO_FUNDIDO = 0.0175;   // sen(1°): en cuánto se funde con el promedio
 
 // Dirección de NUESTRA escena (Z arriba) -> convención del cubemap (Y arriba).
 // (x, y, z) -> (x, z, -y) es una ROTACIÓN de -90° alrededor del eje X: lleva
@@ -345,8 +380,10 @@ vec3 al_azar(uvec3 h)
 
 // La LUZ de las estrellas que se ve en la dirección d (unitaria, mundo), en
 // lineal, para SUMAR al cielo. cubo_srgb es el color del cubemap en esa
-// dirección (sin convertir): de ahí sale cuánta nube hay.
-vec3 estrellas(vec3 d, vec3 cubo_srgb)
+// dirección (sin convertir): de ahí sale cuánta nube hay. z_horizonte es el
+// seno de la elevación del horizonte real (opcional 3; 0 sin curvatura): las
+// estrellas llegan hasta él.
+vec3 estrellas(vec3 d, vec3 cubo_srgb, float z_horizonte)
 {
     // De día (uEstrellas = 0, o tecla Z apagada) no hay nada que calcular.
     // uEstrellas es un uniform: todos los píxeles toman el mismo camino.
@@ -415,8 +452,10 @@ vec3 estrellas(vec3 d, vec3 cubo_srgb)
 
     // 4. Cuánto se ven según la hora (uEstrellas, decisión 38) y solo por
     //    encima del horizonte (con la niebla y el suelo continuado apagados,
-    //    N y G, por debajo se ve el cielo: ahí no hay estrellas).
-    return luz * visibilidad * uEstrellas * step(0.0, d.z);
+    //    N y G, por debajo se ve el cielo: ahí no hay estrellas). Opcional 3:
+    //    el horizonte REAL (z_horizonte); sin curvatura es 0, como antes.
+    //    step(borde, x) vale 0 si x < borde y 1 si no.
+    return luz * visibilidad * uEstrellas * step(z_horizonte, d.z);
 }
 
 void main()
@@ -425,14 +464,44 @@ void main()
     // intersección hace falta normalizarla (el cubemap no lo necesita).
     vec3 d = normalize(vDireccion);
 
+    // Opcional 3 (la CURVATURA, decisiones 42 a 44): el HORIZONTE REAL. Con la
+    // Tierra curva, la visual que roza el suelo pasa por DEBAJO de la
+    // horizontal. z_horizonte es el seno de su elevación (seno_horizonte, en
+    // curvatura.glsl): a 5 km de altura, −0,0396 (2,27° por debajo); a 200 m,
+    // −0,008 (0,45°). Sin curvatura (tecla F1), 0: el horizonte a la altura
+    // del ojo, como antes. Lo usan las estrellas y la bruma del cielo.
+    float z_horizonte = seno_horizonte(uAlturaOjo);
+
     // --- 1. Cielo: cubemap o degradé ---------------------------------------
-    vec3 cielo_cubo = texture(uCielo, a_cubemap(d)).rgb;   // color del cubemap en esa dirección
+    // Opcional 3 (decisión 43): con curvatura, entre el horizonte real y la
+    // horizontal se ve CIELO. Ahí el cubemap trae el REFLEJO del cielo (un
+    // espejo de agua que no es parte de la escena), así que se lo lee como
+    // mucho hasta CIELO_Z_MIN (0,3° sobre la horizontal): más abajo se repite
+    // ese color, la bruma pálida del horizonte "estirada" hacia abajo, que en
+    // el primer grado se funde con el color promedio (CIELO_FUNDIDO). La
+    // dirección no hace falta normalizarla: el cubemap solo usa hacia dónde
+    // apunta. Sin curvatura se lee como antes. (Es un if de un UNIFORM: todos
+    // los píxeles toman el mismo camino, y la textura se lee igual siempre.)
+    vec3 d_cielo = d;
+    if (uRadioTierra > 0.0) {
+        d_cielo.z = max(d.z, CIELO_Z_MIN);
+    }
+    vec3 cielo_cubo = texture(uCielo, a_cubemap(d_cielo)).rgb;   // color del cubemap en esa dirección
     // Degradé por ELEVACIÓN: asin(d.z) va de -90° a +90°; s = 0 en el horizonte
     // y 1 en el cenit. Debajo del horizonte el clamp deja s = 0 (color del
     // horizonte), que es lo que se ve si el suelo continuado está apagado.
     float elevacion  = asin(clamp(d.z, -1.0, 1.0));
     float s          = clamp(elevacion / radians(90.0), 0.0, 1.0);
     vec3 cielo_degr  = texture(uDegrade, s).rgb;                        // color del degradé
+    // Opcional 3 (decisión 43): debajo de la horizontal, el cubemap se funde
+    // con el color promedio de su horizonte, que es justo lo que da el degradé
+    // ahí (s = 0, el clamp de arriba). "bajo" vale 0 en la horizontal y llega a
+    // 1 un grado más abajo (smoothstep de −d.z: en GLSL el primer borde tiene
+    // que ser el menor). Sin curvatura no cambia nada: ahí abajo está el suelo.
+    if (uRadioTierra > 0.0) {
+        float bajo = smoothstep(0.0, CIELO_FUNDIDO, -d.z);
+        cielo_cubo = mix(cielo_cubo, cielo_degr, bajo);
+    }
     vec3 cielo       = (uModoCielo == 1) ? cielo_degr : cielo_cubo;     // el cielo elegido (tecla K)
     // Día/noche, paso 3: el color del degradé del CREPÚSCULO en esta
     // elevación (la misma s). Se lee siempre, aunque el peso sea 0, por lo
@@ -465,8 +534,9 @@ void main()
     // se SUMAN, en lineal. Van DESPUÉS del brillo del cielo (no se oscurecen
     // con él; cuánto se ven lo dice uEstrellas), ANTES del halo (el disco de
     // la luna, que tapa, queda delante de ellas) y ANTES de la niebla del
-    // horizonte (cerca del horizonte se funden con ella, decisión 30).
-    cielo += estrellas(d, cielo_cubo);
+    // horizonte (cerca del horizonte se funden con ella, decisión 30). Con
+    // curvatura, llegan hasta el horizonte real (z_horizonte).
+    cielo += estrellas(d, cielo_cubo, z_horizonte);
 
     // Opcional (tecla Y): el HALO DEL SOL, en lineal (es luz: el resplandor se
     // suma; el disco tapa con el tono del sol). En los modos "completo" y
@@ -493,17 +563,43 @@ void main()
     // dirección. Con la tecla Y en "completo" se aclara hacia el sol; como el
     // cielo y el suelo usan la misma función, en el horizonte siguen valiendo
     // lo mismo.
+    // Opcional 3 (decisión 44): la franja arranca en el horizonte REAL, no en
+    // la horizontal: smoothstep(z_horizonte, z_horizonte + 0,10, d.z). La
+    // bruma es más espesa mirando justo al horizonte real, porque esa visual
+    // cruza el aire más denso (el de abajo). A 5 km la franja va de −2,3° a
+    // +3,4°: a 2° sobre la horizontal el cielo pasa de 72 % niebla (antes) a
+    // 16 %. En el horizonte real f = 1: el cielo vale lo mismo que el suelo más
+    // lejano, que ahí ya es pura niebla (sin línea). Sin curvatura,
+    // z_horizonte = 0: la franja de antes.
     if (uVisibilidad > 0.0 && uNieblaCielo == 1) {
-        float f_cielo = 1.0 - smoothstep(0.0, 0.10, d.z);   // factor de niebla del cielo
+        float f_cielo = 1.0 - smoothstep(z_horizonte, z_horizonte + 0.10, d.z);   // factor de niebla del cielo
         cielo = mix(cielo, color_niebla(d), f_cielo);
     }
 
-    // --- 2. Suelo continuado: rayo P(t) = ojo + t d contra el plano ----------
-    //   ojo.z + t d.z = z_suelo   ->   t = (ojo.z - z_suelo) / (-d.z) = uAlturaOjo / (-d.z)
-    // t > 0 solo si d.z < 0 (el rayo baja). max(-d.z, 1e-4) evita dividir por 0
-    // en el horizonte (ahí t crece sin límite: el suelo queda infinitamente lejos).
-    float t   = uAlturaOjo / max(-d.z, 1.0e-4);    // distancia del ojo al suelo por este rayo
-    vec2  xy  = uOjoUV + t * d.xy;                 // punto del suelo visto en este píxel
+    // --- 2. Suelo continuado: el rayo P(t) = ojo + t·d contra el suelo --------
+    // Hasta la curvatura, el suelo era un PLANO a la altura media del terreno:
+    //   ojo.z + t·d.z = z_suelo   ->   t = uAlturaOjo / (−d.z)
+    // Opcional 3 (decisión 42): es una ESFERA de radio uRadioTierra, tangente a
+    // ese plano justo debajo del ojo. distancia_al_suelo (curvatura.glsl) da el
+    // primer choque del rayo con ella, o un número NEGATIVO si no la toca: si
+    // mira hacia arriba o si pasa por encima del horizonte real (ahí, cielo).
+    // Sin curvatura (F1) devuelve el plano de antes.
+    float t   = distancia_al_suelo(d, uAlturaOjo);   // distancia del ojo al suelo (< 0: no lo toca)
+    // Opcional 3: para el BORDE SUAVIZADO del horizonte (al final de main), los
+    // píxeles que quedan apenas por encima del horizonte también necesitan un
+    // color de suelo, aunque su rayo no lo toque: el del HORIZONTE, lo más
+    // lejos que se ve. Con la esfera, la distancia al punto donde la visual la
+    // roza, √(h·(2R + h)) (horizonte_distancia de C++); con el plano, el tope
+    // de antes, h / 0,0001. (max(h, 0): con el ojo debajo del suelo no hay
+    // suelo continuado, y así la raíz nunca es de un número negativo.)
+    float h_ojo   = max(uAlturaOjo, 0.0);
+    float t_borde = (uRadioTierra > 0.0) ? sqrt(h_ojo * (2.0 * uRadioTierra + h_ojo))
+                                         : h_ojo / 1.0e-4;
+    float t_suelo = (t > 0.0) ? t : t_borde;          // la distancia con la que se pinta el suelo
+    // (x, y) del punto que se ve. Con la esfera, es su posición HORIZONTAL: la
+    // malla baja sus vértices en vertical, sin cambiarles (x, y) ni la (u, v),
+    // así que la textura sigue empalmando con la de la malla.
+    vec2  xy  = uOjoUV + t_suelo * d.xy;             // punto del suelo visto en este píxel
     // MISMA regla que la malla: posición en el mundo / tamaño de la tesela. Hacia
     // el horizonte las (u, v) cambian muy rápido entre píxeles vecinos y el
     // mipmap usa niveles cada vez más chicos: queda el color promedio del pasto.
@@ -511,16 +607,24 @@ void main()
     vec3 kd_suelo = a_lineal(texture(uTexturaSuelo, xy / uTamTesela).rgb);   // color del pasto (= kd), lineal
     // El mismo punto del suelo, pero en MUNDO (origen flotante), para el código
     // común: P = ojo + t·d. Su distancia al ojo es t (d es unitaria), la misma
-    // que se usaba en el Práctico 08. Su altura es uOjo.z - uAlturaOjo (el plano).
-    vec3 P_suelo = uOjo + t * d;
+    // que se usaba en el Práctico 08 (acá t_suelo: la t del rayo, o la del
+    // horizonte en el borde). Sin curvatura, su altura es la del plano,
+    // uOjo.z - uAlturaOjo; con ella, un poco más abajo: caida(r).
+    vec3 P_suelo = uOjo + t_suelo * d;
     // P09 (Parte 2): la LUZ, con la MISMA función y el MISMO material que la
-    // malla (kd = textura, ks = 0) y la normal del plano horizontal. Como la
-    // luz es direccional, en todo el plano da el MISMO resultado que en una
-    // parte plana de la malla: no se ve el borde de la ventana de terreno (salvo
-    // donde la malla tiene relieve justo en el borde; ahí la orientación de la
-    // malla y la del plano difieren, y lo disimula la niebla).
-    const vec3 N_PLANO = vec3(0.0, 0.0, 1.0);      // normal del plano horizontal (Z arriba)
-    vec3 suelo = iluminar_suelo(P_suelo, N_PLANO, kd_suelo);
+    // malla (kd = textura, ks = 0). Hasta la curvatura, con la normal del plano
+    // horizontal, (0, 0, 1): como la luz es direccional, en todo el plano daba
+    // el MISMO resultado que en una parte plana de la malla, y no se veía el
+    // borde de la ventana de terreno (salvo donde la malla tiene relieve justo
+    // en el borde; ahí lo disimula la niebla).
+    // Opcional 3 (decisión 42): la normal es la de la ESFERA en ese punto, la
+    // vertical local (curvatura.glsl): (0, 0, 1) debajo del ojo y cada vez más
+    // inclinada hacia afuera (0,23° en el borde del clipmap, 2,3° en el
+    // horizonte a 5 km). La malla inclina sus normales con el mismo giro
+    // (terreno.vs), así que en el borde siguen coincidiendo. Sin curvatura,
+    // vertical_local da (0, 0, 1): lo de antes.
+    vec3 N_suelo = vertical_local(t_suelo * d.xy); // normal del suelo en ese punto (unitaria)
+    vec3 suelo = iluminar_suelo(P_suelo, N_suelo, kd_suelo);
     suelo = aplicar_niebla(suelo, P_suelo);        // la MISMA niebla que la malla, DESPUÉS de la luz
                                                    // (P09, Parte 4: exponencial; hacia el horizonte t
                                                    // crece sin límite y f -> 1: el color de la niebla)
@@ -529,10 +633,31 @@ void main()
     // siempre, ANTES de elegir: el filtrado con mipmaps compara coordenadas de
     // píxeles vecinos y dentro de un if eso no está definido. Recién ahora se
     // elige el color.
-    // debajo = el rayo baja (mira por debajo del horizonte) y el ojo está por
-    // encima del suelo (si no, el plano nunca se cruzaría hacia abajo).
-    bool debajo = (d.z < 0.0) && (uAlturaOjo > 0.0);
-    vec3 color  = (uSueloContinuado == 1 && debajo) ? suelo : cielo;   // color final (lineal)
+    // ¿Suelo o cielo? Hasta la curvatura: suelo si el rayo baja y el ojo está
+    // por encima del suelo (d.z < 0 y uAlturaOjo > 0). Con curvatura, el
+    // borde es el horizonte REAL: un rayo toca la esfera justo cuando
+    // d.z < z_horizonte (el test lo verifica); entre el horizonte real y la
+    // horizontal pasa por encima, y ahí se ve cielo (decisión 43). Sin
+    // curvatura, z_horizonte = 0: lo de antes.
+    // Opcional 3: el BORDE SUAVIZADO. Con curvatura, en pantalla ese borde es
+    // una línea apenas CURVA (el horizonte real está debajo de la horizontal
+    // y la perspectiva lo curva): elegido píxel por píxel salía escalonado,
+    // con saltos de 1 px. El MSAA no lo arregla, porque solo suaviza los bordes
+    // de los TRIÁNGULOS y este lo dibuja el shader (lo mismo que el disco del
+    // sol, decisión 21). Entonces se mide a cuántos PÍXELES del borde está
+    // este píxel: fwidth(d.z) es cuánto cambia d.z de un píxel al vecino
+    // (~0,0013 cerca del horizonte). La "cobertura" del suelo va de 1 (todo
+    // suelo) a 0 (todo cielo) a lo largo de un píxel centrado en el borde, y
+    // ese píxel MEZCLA los dos colores. (fwidth va antes de cualquier if que
+    // dependa del píxel, como dFdx en las estrellas.)
+    float ancho_px  = max(fwidth(d.z), 1.0e-6);
+    float cobertura = clamp(0.5 + (z_horizonte - d.z) / ancho_px, 0.0, 1.0);   // 1 = suelo, 0 = cielo
+    if (uSueloContinuado != 1 || uAlturaOjo <= 0.0) {
+        cobertura = 0.0;   // G apagada, o el ojo debajo del suelo: no hay suelo continuado
+    }
+    // (Con el operador ? en lugar de mix a secas: si no hay suelo, su color no
+    // se usa para nada, ni siquiera multiplicado por 0.)
+    vec3 color = (cobertura > 0.0) ? mix(cielo, suelo, cobertura) : cielo;   // color final (lineal)
 
     // P09 (Parte 5): AL FINAL, de vuelta a sRGB para la pantalla.
     FragColor = vec4(a_srgb(color), 1.0);
