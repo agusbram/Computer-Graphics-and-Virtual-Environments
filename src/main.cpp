@@ -1,5 +1,23 @@
 // -----------------------------------------------------------------------------
-// main.cpp — la aplicación (Prácticos 04 a 09)
+// main.cpp — la aplicación (Prácticos 04 a 09 y proyecto final)
+//
+// Lo nuevo del proyecto final, T4 (el modelo del S-211), Parte 2 — el AVIÓN
+// NUEVO EN PANTALLA (decisiones 5, 10, 17 a 19 y 26 a 28 de ProyectoFinal-Decisiones.md):
+//   1. El avión es el modelo poligonal de la cátedra: el ResourceManager lo lee
+//      del .obj + .mtl (load_model_obj, con LectorOBJ y TinyOBJLoader) y
+//      Aircraft::init lo recibe ya leído. El avión de primitivas se reemplazó
+//      (decisión 10).
+//   2. Mide su largo REAL, 9,31 m (kLargoS211 / kMetrosPorUnidad = 0,931 u;
+//      decisión 5). Aircraft lo lleva de los ejes del archivo a los del avión
+//      con una sola matriz local.
+//   3. Cada pieza (5: una por material) se dibuja con el material del archivo
+//      (decisión 19). La cabina queda OPACA (decisión 21).
+//   4. Teclas: U (la imagen de prueba, ahora con las coordenadas de textura del
+//      modelo) y V (normales como color) siguen igual. T (Parte 4) recorre
+//      original, camuflaje y chapa (decisiones 22, 24 y 25); el camuflaje y la
+//      chapa cambian solo la pintura. Se SACÓ la X
+//      (decisión 20): con el S-211, de escala uniforme, M y la matriz normal
+//      dan la misma normal y la tecla no cambiaba nada.
 //
 // Lo nuevo del Práctico 09, opcional 3 — la CURVATURA DE LA TIERRA (decisiones
 // 42 a 47; módulo Curvatura):
@@ -83,7 +101,8 @@
 //   2. La MATRIZ NORMAL G = (M^-1)^T de cada pieza se calcula en la CPU, una
 //      vez por pieza, y viaja como uniform mat3 (dibujar_items).
 //   3. Teclas de verificación: V (normales como color), X (M en lugar de la
-//      matriz normal, para ver el error) y R (Phong / Blinn-Phong).
+//      matriz normal, para ver el error; se sacó en el proyecto final, decisión
+//      20) y R (Phong / Blinn-Phong).
 //
 // Lo nuevo del Práctico 09, Parte 2 — el TERRENO ILUMINADO por el sol:
 //   1. La malla del terreno y el suelo continuado se iluminan con el modelo de
@@ -116,7 +135,8 @@
 //      suelo continuado, dentro del módulo Skybox).
 //   3. EL FONDO (Skybox) se dibuja AL ÚLTIMO (método b: z = w, GL_LEQUAL).
 //   4. Teclas de verificación: U (imagen de prueba), T (apariencia del avión:
-//      camuflaje / metal gris / colores),
+//      camuflaje / metal gris / colores; con el S-211: original / camuflaje /
+//      chapa, proyecto final, decisión 25),
 //      I (mipmaps: con / sin / trampa), K (cielo cubemap / degradé), G (suelo
 //      continuado), 1 (solo el nivel fino del LOD), RePág/AvPág (altura sobre
 //      el terreno, para medir la banda del problema de la altitud).
@@ -139,7 +159,8 @@
 //
 // NOTA de escala: el FDM trabaja en SI (metros, m/s) y el avión está a ~5000 m;
 // la cámara lo orbita (el objetivo sigue su posición), así que el tamaño en
-// pantalla no depende de esa magnitud. El modelo del avión mide 1 unidad.
+// pantalla no depende de esa magnitud. El avión mide 0,931 u (el S-211 real,
+// 9,31 m; hasta el P09, el de primitivas medía 1 u).
 //
 // IMPORTANTE: este main.cpp NO posee recursos de OpenGL (no hay glDelete*).
 // -----------------------------------------------------------------------------
@@ -169,7 +190,7 @@
 #include <dlfdm/fdmsolver.h>                   // dlfdm::FDMSolver: integra el movimiento del avión
 #include <dlfdm/models/aircraft/jettrainer.h>  // dlfdm::jettrainer: los datos del avión (jet de entrenamiento)
 
-#include "core/Aircraft.h"                     // Aircraft: el avión armado con primitivas
+#include "core/Aircraft.h"                     // Aircraft: el avión (el modelo del S-211 en la escena)
 #include "core/CameraSystem.h"                 // CameraSystem: la cámara que sigue al avión
 #include "core/Curvatura.h"                    // ModoCurvatura, radio_tierra, el horizonte (P09, opcional 3)
 #include "core/DiaNoche.h"                     // DiaNoche: el reloj del día y el sol que gira (P09, opcional)
@@ -195,10 +216,32 @@ static const char* kAssetsRoot = "./assets";
 // Paso FIJO del FDM (debe coincidir con el que usa el solver: 1/120 s).
 static constexpr double kFdmDt = 1.0 / 120.0;
 
-// ESCALA GLOBAL (Práctico 07): 1 unidad de escena = 10 m. El modelo del avión
-// (1 unidad) representa ~10 m (el real mide ~9 m); el terreno, sus alturas y la
-// posición del FDM se llevan a unidades de escena dividiendo por este valor.
+// ESCALA GLOBAL (Práctico 07): 1 unidad de escena = 10 m. El terreno, sus
+// alturas y la posición del FDM se llevan a unidades de escena dividiendo por
+// este valor. (El avión de primitivas medía 1 u, ~10 m; el S-211, su largo real.)
 static constexpr float kMetrosPorUnidad = 10.0f;
+
+// Proyecto final, Parte 4: las APARIENCIAS que recorre la tecla T, en orden.
+// Arranca con la primera, la ORIGINAL del archivo (decisión 22). El camuflaje y
+// la chapa cambian solo la pintura (decisión 24, en Aircraft). Se probaron
+// también un mate militar, un metal liso y colores por material, y quedaron
+// solo estas tres (decisión 25).
+struct AparienciaT {
+    AparienciaAvion modo;     // qué juego (Aircraft.h)
+    const char*     nombre;   // para la consola
+};
+static constexpr AparienciaT kAparienciasT[] = {
+    {AparienciaAvion::Original,  "original (los materiales del archivo)"},
+    {AparienciaAvion::Camuflaje, "camuflaje"},
+    {AparienciaAvion::Chapa,     "chapa (metal gris)"},
+};
+static constexpr int kCantidadAparienciasT =
+    static_cast<int>(sizeof(kAparienciasT) / sizeof(kAparienciasT[0]));
+
+// Proyecto final (decisión 5): el LARGO REAL del S-211, de la nariz a la cola
+// (dato de la cátedra, Final/Proyecto_Final-2.pdf). El avión de la escena mide
+// kLargoS211 / kMetrosPorUnidad = 0,931 u.
+static constexpr float kLargoS211 = 9.31f;   // [m]
 
 // Práctico 08: TAMAÑO DE UNA TESELA del terreno (una copia de la textura del
 // pasto), en unidades de escena: 5 u = 50 m (la referencia de la guía: 40
@@ -237,7 +280,7 @@ struct AppContext {
     bool niebla = true;             // N: niebla on/off (P07 mejora leve; P09 Parte 4: exponencial)
     // --- Práctico 08 ---
     bool  textura_prueba = false;   // U: imagen de prueba en el avión y el terreno (Parte 3)
-    int   apariencia_avion = 0;     // T: 0 camuflaje, 1 metal gris, 2 colores de las piezas (P04)
+    int   apariencia_avion = 0;     // T: la apariencia del avión (0 = original, decisión 22; ver kAparienciasT)
     int   modo_mipmap = 0;          // I: 0 con mipmaps, 1 sin mipmaps, 2 "la trampa"
     bool  cielo_degrade = false;    // K: cielo con cubemap (false) o degradé 1D (true)
     bool  suelo_continuado = true;  // G: suelo continuado en el fondo (Parte 5)
@@ -250,7 +293,6 @@ struct AppContext {
     // elevación guardada acá.)
     DiaNoche* dia = nullptr;
     bool  ver_normales  = false;    // V: el avión pinta su normal como color (Parte 3)
-    bool  matriz_normal = true;     // X: true = matriz normal G (lo correcto); false = M (el error)
     bool  blinn_phong   = false;    // R: false = Phong (R·V), true = Blinn-Phong (N·H, ns x 4)
     int   modo_niebla   = 0;        // J: 0 color del horizonte, 1 gris, 2 cielo sin niebla (Parte 4)
     bool  gamma         = true;     // C: corrección gamma activa (lo correcto) / apagada (Parte 5)
@@ -397,28 +439,34 @@ static UniformsEscena buscar_uniforms_escena(const Shader& shader)
 // dos programas (terreno y aeronave).
 //
 // Práctico 09 (Parte 3): envía también el MATERIAL y la MATRIZ NORMAL.
-//   usar_matriz_normal (tecla X): true = G = (M^-1)^T, lo correcto; false =
-//   la parte 3x3 de M, el error que la guía pide comparar.
+// (Hasta el proyecto final, la tecla X mandaba la parte 3x3 de M en lugar de la
+// matriz normal, para ver el error que pide la guía del P09. Se sacó con el
+// S-211, decisión 20: su escala es uniforme y las dos daban la misma normal.)
 static void dibujar_items(const Shader& shader, const UniformsPieza& u,
-                          const std::vector<RenderItem>& items,
-                          bool usar_matriz_normal = true)
+                          const std::vector<RenderItem>& items)
 {
     shader.use();
     for (const RenderItem& item : items) {
         shader.set_uniform(u.modelo, item.model);
-        // MATRIZ NORMAL, en la CPU y UNA vez por pieza (decisión 8): solo
-        // depende de M, así que calcularla acá cuesta 7 inversas 3x3 por
-        // cuadro; en el vertex shader serían una por VÉRTICE. Se usa la parte
-        // 3x3 de M (glm::mat3(M)): una normal es una DIRECCIÓN y la traslación
-        // no la afecta. Solo si el programa la usa (el terreno no).
-        //   - Rotación pura (el fuselaje, las placas en su pose): G = M, porque
-        //     la inversa de una rotación es su transpuesta.
-        //   - Escalado NO uniforme (los conos: S(r, h, r)): G escala por 1/r y
-        //     1/h, al REVÉS que M, y eso mantiene la normal perpendicular.
+        // MATRIZ NORMAL, en la CPU y UNA vez por pieza (decisión 8 del P09):
+        // solo depende de M, así que calcularla acá cuesta una inversa 3x3 por
+        // pieza y por cuadro (5 con el S-211); en el vertex shader sería una
+        // por VÉRTICE. Se usa la parte 3x3 de M (glm::mat3(M)): una normal es
+        // una DIRECCIÓN y la traslación no la afecta. Solo si el programa la
+        // usa (el terreno no).
+        //   - Rotación pura: G = M, porque la inversa de una rotación es su
+        //     transpuesta.
+        //   - Escala UNIFORME s (el S-211): G = R/s, la misma dirección que
+        //     M = s·R; el shader normaliza y da lo mismo.
+        //   - Escalado NO uniforme (hoy ninguna pieza lo tiene; en el P09 lo
+        //     tenían la nariz y la cola del avión de primitivas, un cono
+        //     estirado con S(r, h, r)): G escala por 1/r y 1/h, al REVÉS que M,
+        //     y eso mantiene la normal perpendicular. Por eso se usa SIEMPRE G:
+        //     es lo correcto en cualquier caso, también si mañana se agrega una
+        //     pieza estirada (por ejemplo, un aro del circuito).
         if (u.normal != -1) {
             const glm::mat3 m3 = glm::mat3(item.model);
-            const glm::mat3 normal = usar_matriz_normal ? glm::transpose(glm::inverse(m3)) : m3;
-            shader.set_uniform(u.normal, normal);
+            shader.set_uniform(u.normal, glm::transpose(glm::inverse(m3)));
         }
         // Material (P09): kd es el color de antes; ks y ns solo los usa el avión.
         shader.set_uniform(u.kd, item.material.kd);
@@ -595,9 +643,23 @@ int main()
             // resto de los colores con ese).
             const float     kGamma       = 2.2f;
 
-            // --- Escena: la aeronave (Práctico 04) -------------------------
+            // --- Escena: la aeronave (Práctico 04; proyecto final: el S-211) --
+            // El ResourceManager LEE el modelo (C++ puro, con TinyOBJLoader:
+            // texto -> una malla por material, con las caras de dos lados ya
+            // resueltas) y Aircraft lo SUBE a la GPU y lo ubica: la escala real
+            // y los ejes del avión (proyecto final, decisiones 5, 26 y 27).
+            const ModeloOBJ& modelo_s211 =
+                resources.load_model_obj("s211", "models/s211/s211-v3.obj");
             Aircraft avion;
-            avion.init();
+            avion.init(modelo_s211, kLargoS211 / kMetrosPorUnidad);
+            std::cout << "avion    : S-211 (models/s211/s211-v3.obj): "
+                      << modelo_s211.piezas.size() << " piezas, "
+                      << modelo_s211.materiales.size() << " materiales, "
+                      << modelo_s211.triangulos_archivo << " triangulos ("
+                      << modelo_s211.triangulos << " con las copias de dos caras); mide "
+                      << kLargoS211 << " m = " << kLargoS211 / kMetrosPorUnidad
+                      << " u (escala " << avion.escala() << " u por unidad del modelo)"
+                      << std::endl;
 
             // --- FDM (Práctico 06) -----------------------------------------
             // FDMSolver es la CAJA NEGRA que resuelve el movimiento del avión
@@ -846,14 +908,14 @@ int main()
                       << "W/S=potencia, ESPACIO=pausa, F=wireframe, "
                       << "L=colores por nivel, "
                       << "M=geomorphing on/off, N=niebla on/off" << std::endl;
-            std::cout << "teclas P08: U=imagen de prueba UV, T=apariencia del avion, "
+            std::cout << "teclas P08: U=imagen de prueba UV, T=apariencia del avion (original / camuflaje / chapa), "
                       << "I=mipmaps (con/sin/trampa), K=cielo cubemap/degrade, "
                       << "G=suelo continuado, 1=solo nivel fino, "
                       << "RePag/AvPag=altura sobre el terreno" << std::endl;
             std::cout << "teclas P09: B=luz del suelo (con luz/sin luz/normal constante), "
                       << "D=reloj del dia (detenido / normal: 2 min / rapido: 30 s), "
                       << "O/P=atrasar/adelantar la hora 20 min, H=hora del sol pintado, "
-                      << "V=normales del avion como color, X=matriz normal / M, "
+                      << "V=normales del avion como color, "
                       << "R=Phong / Blinn-Phong, "
                       << "J=niebla (horizonte / gris / cielo sin niebla), "
                       << "C=correccion gamma, "
@@ -874,7 +936,7 @@ int main()
             // Contexto para las callbacks (cámara + toggles discretos).
             // ctx es el "tablero de interruptores" del programa: guarda el
             // estado de cada tecla de depuración (pausa, F, L, M, N, U, T, I,
-            // K, G, 1, RePág/AvPág; P09: B, V, X, R, J, C, Y) y punteros a la
+            // K, G, 1, RePág/AvPág; P09: B, V, R, J, C, Y) y punteros a la
             // cámara y al reloj del día (D, O/P, H).
             // El problema que resuelve: GLFW llama a key_callback y a
             // framebuffer_size_callback con SOLO la ventana y la tecla; son
@@ -1045,16 +1107,19 @@ int main()
                                               : &tex_pasto;
                 terreno.set_textura(textura_suelo);
 
-                // Avión: la imagen de prueba (U) tiene prioridad; si no, la
-                // apariencia elegida con T (camuflaje / metal gris / colores).
+                // Avión: la imagen de prueba (U) tiene prioridad; si no, el juego
+                // de materiales elegido con T (proyecto final, Parte 4). Solo el
+                // camuflaje y la chapa usan una textura.
                 if (ctx.textura_prueba) {
                     avion.set_apariencia(AparienciaAvion::PruebaUV, &tex_prueba);
-                } else if (ctx.apariencia_avion == 0) {
-                    avion.set_apariencia(AparienciaAvion::Camuflaje, &tex_camuflaje);
-                } else if (ctx.apariencia_avion == 1) {
-                    avion.set_apariencia(AparienciaAvion::MetalGris, &tex_chapa);
                 } else {
-                    avion.set_apariencia(AparienciaAvion::ColoresPiezas, nullptr);
+                    const AparienciaAvion modo =
+                        kAparienciasT[static_cast<std::size_t>(ctx.apariencia_avion)].modo;
+                    const Texture* textura =
+                        (modo == AparienciaAvion::Camuflaje) ? &tex_camuflaje
+                        : (modo == AparienciaAvion::Chapa)   ? &tex_chapa
+                                                             : nullptr;
+                    avion.set_apariencia(modo, textura);
                 }
                 fondo.set_modo(ctx.cielo_degrade ? ModoCielo::Degrade : ModoCielo::Cubemap);
 
@@ -1272,11 +1337,10 @@ int main()
                 std::vector<RenderItem> items_terreno;
                 std::vector<RenderItem> items_avion;
                 terreno.collect(items_terreno);   // 1 item por nivel del LOD
-                avion.collect(items_avion);       // 7 items (piezas del avión)
+                avion.collect(items_avion);       // 5 items (las piezas del S-211, una por material)
 
                 dibujar_items(shader_terreno, u_terreno, items_terreno);
-                dibujar_items(shader_aeronave, u_aeronave, items_avion,
-                              ctx.matriz_normal);   // X: matriz normal o M (P09)
+                dibujar_items(shader_aeronave, u_aeronave, items_avion);
 
                 // EL FONDO, AL ÚLTIMO (método b): solo se pinta donde la escena
                 // no dibujó nada. Usa la MISMA textura de suelo que la malla, la
@@ -1393,10 +1457,12 @@ void key_callback(GLFWwindow* window, int key, [[maybe_unused]] int scancode,
         std::cout << "[U] imagen de prueba UV: " << (ctx->textura_prueba ? "SI" : "no") << std::endl;
     }
     if (key == GLFW_KEY_T) {
-        ctx->apariencia_avion = (ctx->apariencia_avion + 1) % 3;
-        const char* modos[3] = {"camuflaje", "metal gris (chapa)",
-                                "colores de las piezas (Practico 04)"};
-        std::cout << "[T] apariencia del avion: " << modos[ctx->apariencia_avion] << std::endl;
+        // Proyecto final, Parte 4: el juego de materiales siguiente (vuelve al
+        // primero después del último).
+        ctx->apariencia_avion = (ctx->apariencia_avion + 1) % kCantidadAparienciasT;
+        std::cout << "[T] apariencia del avion: "
+                  << kAparienciasT[static_cast<std::size_t>(ctx->apariencia_avion)].nombre
+                  << std::endl;
     }
     if (key == GLFW_KEY_I) {
         ctx->modo_mipmap = (ctx->modo_mipmap + 1) % 3;
@@ -1455,14 +1521,6 @@ void key_callback(GLFWwindow* window, int key, [[maybe_unused]] int scancode,
         std::cout << "[V] avion: " << (ctx->ver_normales
                      ? "NORMALES como color (+X rosado, +Y verde claro, +Z lila)"
                      : "con luz") << std::endl;
-    }
-    if (key == GLFW_KEY_X) {
-        // Comparar M con la matriz normal. Se nota en la NARIZ y la COLA (un
-        // cono unitario estirado); en el resto de las piezas no cambia nada.
-        ctx->matriz_normal = !ctx->matriz_normal;
-        std::cout << "[X] normales del avion con: " << (ctx->matriz_normal
-                     ? "la MATRIZ NORMAL (M^-1)^T (correcto)"
-                     : "M (ERROR: se nota en la nariz y la cola)") << std::endl;
     }
     if (key == GLFW_KEY_R) {
         ctx->blinn_phong = !ctx->blinn_phong;

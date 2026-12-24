@@ -63,15 +63,29 @@
 //      archivos, en el mismo orden) para decidir si es el mismo pedido.
 //   El struct ShaderSource pasó a su propio encabezado (ShaderSource.h): lo
 //   comparten ResourceManager (lo llena) y Shader (lo compila).
+//
+// Proyecto final (T4, el S-211) — MODELOS OBJ. Mismo patrón otra vez: un
+// struct por tipo (ModeloOBJ, en su propio encabezado) + load_model_obj /
+// get_model_obj + un mapa propio. Es lo que pide la arquitectura: el
+// ResourceManager "carga shaders, texturas y modelos" (decisión 11 del proyecto).
+//   12. EL RESOURCEMANAGER VALIDA EL ARCHIVO Y CACHEA; LA LECTURA LA HACE
+//      LectorOBJ, con la biblioteca TinyOBJLoader (decisión 26 del proyecto),
+//      igual que las imágenes las decodifica stb_image. El .mtl se busca en la
+//      misma carpeta que el .obj.
+//   13. Misma clave con otro archivo -> aviso + gana el caché (como 2 y 7).
+//   14. No hay unload_model_obj: el S-211 ocupa ~1,1 MB en la CPU (21 244
+//      vértices de 48 bytes + 10 242 triángulos de 12 bytes) y se carga una
+//      sola vez. (Si hiciera falta, sería igual que unload_image.)
 // -----------------------------------------------------------------------------
 
 #pragma once
 
 #include <filesystem>     // std::filesystem::path: la carpeta assets y las rutas de los archivos
 #include <string>         // std::string: claves del caché, rutas y código de los shaders
-#include <unordered_map>  // std::unordered_map: los cachés (clave -> shader / imagen)
+#include <unordered_map>  // std::unordered_map: los cachés (clave -> shader / imagen / modelo)
 #include <vector>         // std::vector: los bytes de la imagen (ImageData::pixels) y las listas de archivos
 
+#include "core/ModeloOBJ.h"      // ModeloOBJ: un modelo OBJ leído (materiales + una pieza por material)
 #include "core/ShaderSource.h"   // ShaderSource / ShaderStageSource: el fuente de un programa (P09: varios archivos por etapa)
 
 // Imagen decodificada, lista para subir a la GPU (Práctico 08). C++ puro.
@@ -167,8 +181,21 @@ public:
     // false si la clave no estaba. Las referencias a esa imagen quedan inválidas.
     bool unload_image(const std::string& key);
 
-    // Vacia el cache (shaders E imágenes). Toda referencia devuelta antes por
-    // load_/get_ queda invalida a partir de este llamado.
+    // --- Modelos OBJ (proyecto final, T4) --------------------------------------
+    // Lee assets_root / file (un .obj, ej. "models/s211/s211-v3.obj", con su .mtl
+    // en la misma carpeta) con LectorOBJ y lo guarda bajo key. Las posiciones
+    // quedan en los ejes y las unidades del archivo (el cambio a la escena lo
+    // hace quien lo usa).
+    // - Clave ya cargada con el mismo archivo: devuelve el caché (sin leer).
+    // - Clave ya cargada con OTRO archivo: avisa y devuelve el caché.
+    // Lanza std::runtime_error si el archivo no existe o no se puede leer.
+    const ModeloOBJ& load_model_obj(const std::string& key, const std::string& file);
+
+    // Devuelve el modelo de key SIN tocar disco. Lanza si no fue cargado.
+    const ModeloOBJ& get_model_obj(const std::string& key) const;
+
+    // Vacia el cache (shaders, imágenes y modelos). Toda referencia devuelta
+    // antes por load_/get_ queda invalida a partir de este llamado.
     void clear(void);
 
 private:
@@ -196,4 +223,11 @@ private:
     // (`files`), y con eso se detecta la clave repetida con otros archivos.
     std::unordered_map<std::string, ShaderSource> shaders_sources_;
     std::unordered_map<std::string, CachedImage> images_;
+
+    // Entrada del caché de modelos: el modelo + de qué archivo se leyó.
+    struct CachedModel {
+        ModeloOBJ   modelo;
+        std::string file;
+    };
+    std::unordered_map<std::string, CachedModel> models_;   // proyecto final: modelos OBJ
 };

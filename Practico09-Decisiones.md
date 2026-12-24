@@ -1850,4 +1850,4 @@ g++ -std=c++17 -Wall -Wextra -I./src src/core/Curvatura.cpp tests/main_test_curv
 
 ## Lo que sigue
 
-Con la curvatura, **el Práctico 09 queda completo**: las Partes 1 a 5 y los tres opcionales (halo del sol, ciclo día/noche y curvatura de la Tierra). Lo que sigue es el **proyecto final** (`docs-ia/Tareas-pendientes.md`), empezando por el modelo del S-211.
+Con la curvatura, **el Práctico 09 queda completo**: las Partes 1 a 5 y los tres opcionales (halo del sol, ciclo día/noche y curvatura de la Tierra). Lo que sigue es el **proyecto final**: sus decisiones y cada parte hecha están en [`ProyectoFinal-Decisiones.md`](ProyectoFinal-Decisiones.md) (al 23-dic, el modelo del S-211 ya está terminado), y lo que falta, en `docs-ia/Tareas-pendientes.md`.

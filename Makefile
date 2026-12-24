@@ -19,6 +19,7 @@ INC_DIRS = \
     $(DLFDM_INC_DIRS) \
     ./third_party/FastNoiseLite \
     ./third_party/stb \
+    ./third_party/tinyobjloader \
     ./src
 
 # ------------------------------------------------------------------------------

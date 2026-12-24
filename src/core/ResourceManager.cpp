@@ -3,6 +3,7 @@
 // -----------------------------------------------------------------------------
 
 #include "core/ResourceManager.h"  // la declaración de la clase que se implementa acá
+#include "core/LectorOBJ.h"        // leer_obj: lee un .obj + .mtl con TinyOBJLoader (proyecto final)
 
 #include <fstream>                 // std::ifstream: abrir y leer los archivos de los shaders
 #include <iostream>                // std::cerr: avisos (misma clave cargada con otro archivo o flip)
@@ -213,10 +214,54 @@ bool ResourceManager::unload_image(const std::string& key)
     return images_.erase(key) > 0U;
 }
 
+// -----------------------------------------------------------------------------
+// Modelos OBJ (proyecto final, T4)
+// -----------------------------------------------------------------------------
+const ModeloOBJ& ResourceManager::load_model_obj(const std::string& key, const std::string& file)
+{
+    // 1) ¿Ya está en el caché? Mismo archivo -> se devuelve sin leer el disco.
+    //    Otro archivo -> aviso y gana la primera carga (como con las imágenes).
+    const auto it = models_.find(key);
+    if (it != models_.end()) {
+        if (it->second.file != file) {
+            std::cerr << "[ResourceManager] aviso: el modelo '" << key
+                      << "' ya estaba cargado desde '" << it->second.file
+                      << "'; se conserva la copia en cache y se ignora '"
+                      << file << "'" << std::endl;
+        }
+        return it->second.modelo;
+    }
+
+    // 2) Validar el archivo (mensaje claro, como con las imágenes).
+    const std::filesystem::path full_path = assets_root_ / file;
+    if (!std::filesystem::is_regular_file(full_path)) {
+        throw std::runtime_error("ResourceManager: no existe el modelo '" +
+                                 full_path.string() + "'");
+    }
+
+    // 3) Leerlo y convertirlo en mallas (LectorOBJ, con TinyOBJLoader). Si
+    //    falla, lanza y no se guarda nada.
+    CachedModel entry;
+    entry.file   = file;
+    entry.modelo = leer_obj(full_path.string());
+    return models_.emplace(key, std::move(entry)).first->second.modelo;
+}
+
+const ModeloOBJ& ResourceManager::get_model_obj(const std::string& key) const
+{
+    const auto it = models_.find(key);
+    if (it == models_.end()) {
+        throw std::runtime_error("ResourceManager: se pidió el modelo '" + key +
+                                 "' pero nunca fue cargado");
+    }
+    return it->second.modelo;
+}
+
 void ResourceManager::clear(void)
 {
     shaders_sources_.clear();
     images_.clear();
+    models_.clear();
 }
 
 std::string ResourceManager::read_shader_file(const std::string& shader_file,

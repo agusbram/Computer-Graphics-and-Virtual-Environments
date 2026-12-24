@@ -36,14 +36,16 @@ uniform vec2 uEscalaUV;     // P08: repeticiones de la textura sobre la pieza (1
 void main()
 {
     // LA NORMAL A MUNDO (Parte 3). No se puede usar la misma matriz que la
-    // posición: con un escalado NO uniforme (los conos de la nariz y la cola
-    // son un cono unitario estirado), M·n deja de ser perpendicular a la
-    // superficie. La que conserva la perpendicularidad es la matriz normal
+    // posición: con un escalado NO uniforme (como la nariz y la cola del avión
+    // de primitivas, hasta el P09: un cono unitario estirado), M·n deja de ser
+    // perpendicular a la superficie. (El S-211 tiene escala uniforme: ahí las
+    // dos dan la misma dirección, pero G es lo correcto en cualquier caso.) La que conserva la perpendicularidad es la matriz normal
     // G = (M^-1)^T, de la parte 3x3 de M (la traslación no afecta a una
     // dirección). Se calcula UNA vez por pieza en la CPU (main.cpp,
     // dibujar_items) y no acá: invertir una matriz en CADA vértice sería
     // repetir la misma cuenta cientos de veces.
-    // Con la tecla X la CPU manda mat3(M) en lugar de G, para ver el error.
+    // (Hasta el proyecto final, la tecla X mandaba mat3(M) en lugar de G para
+    // ver el error; se sacó con el S-211, que tiene escala uniforme.)
     // No se normaliza acá: la interpolación la acorta igual y la normaliza
     // aeronave.fs.
     vNormalMundo = uNormalMatrix * aNormal;

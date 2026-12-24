@@ -154,9 +154,20 @@ La arquitectura es el **destino**; el código actual ya da pasos hacia ella:
   `Curvatura`, sin dependencias: solo glm; sus cuentas, en GLSL, en
   `curvatura.glsl`, compartido por el fondo y el vertex shader del terreno).
   Ver `Practico09-Decisiones.md`.
+- **Modelo del S-211** ✔ (proyecto final, T4): el `ResourceManager`
+  carga **modelos** (`load_model_obj`), completando su rol de "shaders ·
+  texturas · modelos". La lectura la hace `LectorOBJ` (infraestructura, C++
+  puro) con la biblioteca TinyOBJLoader, como stb_image con las imágenes:
+  devuelve un `ModeloOBJ` (**solo datos**: los materiales y una `MeshData` por
+  material). (Primero fue un lector propio del `.ac`; decisiones 26 a 28.) El lector no conoce la escena: el
+  cambio de ejes y la escala los hace `Aircraft::init(modelo, largo)` (Parte 2,
+  hecha): el único lugar que cambió, como se previó en el P04; `update()` y
+  `collect()` siguen iguales. `Aircraft` recibe el modelo ya leído: no conoce al
+  `ResourceManager` ni los archivos. Ver `ProyectoFinal-Decisiones.md`.
 - **HUD**: el módulo `HUD`.
 - **Circuito / maniobras**: `CircuitState` + `GameLogic`.
-- **`Renderer`** (pendiente, para **después** del Práctico 09): sacar el dibujo
+- **`Renderer`** (pendiente: se hace **después del S-211 y antes de las
+  cámaras, el HUD y el circuito**, proyecto final, decisión 1): sacar el dibujo
   de `main`. Ver la sección siguiente, "Estado actual frente a la propuesta".
 
 No conviene crear los módulos vacíos antes de tiempo: cada capa llega con su
@@ -204,11 +215,12 @@ Datos (no incluyen nada del proyecto):
 
 Infraestructura:
   Mesh → MeshData        Primitives → MeshData
-  Shader → ShaderSource  ResourceManager → ShaderSource
+  Shader → ShaderSource  ResourceManager → ShaderSource, ModeloOBJ, LectorOBJ (final)
+  LectorOBJ → ModeloOBJ → MeshData; LectorOBJ → tiny_obj_loader.h   ← proyecto final (23-dic)
   Texture.cpp → ResourceManager    ← solo por ImageData (punto 4)
 
 Sistemas (ninguno incluye a otro sistema):
-  Aircraft     → FlightData, Mesh, RenderItem, Texture
+  Aircraft     → FlightData, Material, Mesh, ModeloOBJ, RenderItem, Texture   ← ModeloOBJ desde el proyecto final
   Terrain      → Mesh, MeshData, RenderItem, Texture
   CameraSystem → CameraData, CameraCommand
   InputHandler → CameraCommand

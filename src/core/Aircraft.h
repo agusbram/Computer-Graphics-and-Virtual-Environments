@@ -1,98 +1,117 @@
 // -----------------------------------------------------------------------------
-// Aircraft.h — modelo de la aeronave (Prácticos 04 y 06)
+// Aircraft.h — el avión de la escena (Prácticos 04 y 06; proyecto final, T4)
 //
-// La aeronave es UNA composición de primitivas que forman un solo objeto
-// (a diferencia de la escena del Práctico 03, donde cada pieza era un objeto
-// independiente). Este módulo es el DUEÑO de esa composición: de las mallas
-// y de las matrices que ubican cada pieza dentro del modelo.
+// Proyecto final (T4, Parte 2): el avión es el MODELO POLIGONAL DEL S-211 que da
+// la cátedra (assets/models/s211/s211-v3.obj + .mtl). Lo lee LectorOBJ (con
+// TinyOBJLoader) y lo carga el ResourceManager (decisiones 11 y 26); este módulo
+// lo recibe YA LEÍDO (ModeloOBJ), sube sus mallas a la GPU y lo ubica en la
+// escena. El avión de primitivas del Práctico 04 se reemplazó (decisión 10).
 //
-// Sistema de referencia del MODELO (decisión 1):
-//   - origen en la NARIZ
-//   - X+ hacia la cola (hacia atrás): las traslaciones quedan positivas
-//   - Y+ hacia el ala derecha
-//   - Z+ hacia arriba
-//   (mano derecha, convención aeronáutica de la clase)
+// Es lo que el P04 dejó preparado: "el día del .obj solo cambia init()". La
+// pose (update) y collect() son los mismos de antes; lo nuevo está en init().
 //
-// Dos niveles de jerarquía (decisión 2, no hace falta un árbol todavía):
-//   Mlocal(pieza) : FIJA, describe la pieza dentro del modelo; se arma
-//                   una sola vez en init().
-//   Mpose         : posición + orientación del avión en el mundo; se
-//                   recalcula en cada cuadro en update().
+// Sistema de referencia del AVIÓN (decisión 1 del P04, el mismo de siempre):
+//   - X+ hacia la cola (hacia atrás), Y+ hacia el ala derecha, Z+ hacia arriba
+//     (mano derecha, convención aeronáutica de la clase);
+//   - el origen, en la estación de la NARIZ (x = 0) y a la altura del punto de
+//     referencia: el eje X pasa por el centro de gravedad (proyecto final,
+//     decisión 17). La punta de la nariz del S-211 queda 0,06 u más abajo.
+//
+// El ARCHIVO usa otros ejes (nariz hacia -X, arriba +Y, ala derecha hacia -Z)
+// y otras unidades (1 unidad del modelo ≈ 2,4 m). El paso del archivo al avión
+// es UNA matriz local, la misma para todas las piezas (decisión 15):
+//   Mlocal = S(s) · Rx(+90°) · T(-origen)
+//   - T(-origen): lleva el origen del avión (la nariz, a la altura del punto de
+//     referencia) al (0, 0, 0) del archivo;
+//   - Rx(+90°): gira los ejes del archivo a los del avión, (x, y, z) -> (x, -z, y).
+//     Es una ROTACIÓN (sin espejo): el giro antihorario de las caras se conserva
+//     y el recorte de caras traseras sigue funcionando;
+//   - S(s): la escala, uniforme, para que el avión mida su largo REAL (decisión
+//     5): s = 0,931 u / 3,888 unidades del modelo = 0,2394.
+//
+// Dos niveles de jerarquía (decisión 2 del P04):
+//   Mlocal : FIJA, ubica el modelo dentro del sistema del avión; se arma una
+//            sola vez en init().
+//   Mpose  : posición + orientación del avión en el mundo; se recalcula en cada
+//            cuadro en update().
 //   Mmundo(pieza) = Mpose * Mlocal   ->  lo compone collect().
 //
 // Decisiones de diseño:
-//   1. La cantidad de MALLAS y de MATRICES LOCALES no coincide: piezas
-//      distintas pueden compartir malla (las cuatro placas —ala izquierda,
-//      ala derecha, estabilizador horizontal y deriva— usan la MISMA malla
-//      del cubo; desde el P09 la nariz y la cola usan el MISMO cono
-//      unitario) y difieren solo en su matriz local. En este modelo hay
-//      3 mallas y 7 piezas (y 7 matrices locales). La separación es la que
-//      va a permitir, más adelante, reemplazar el modelo por uno cargado
-//      desde un archivo (.obj) sin tocar el resto del programa.
-//   2. Ninguna pieza simétrica usa escalado negativo (rompe el winding):
-//      el ala derecha es la MISMA malla con la traslación al lado opuesto.
-//   3. update() no toca piezas ni matrices locales: solo arma pose_. Desde el
-//      Práctico 06 recibe un FlightData (posición de escena + actitud del FDM,
-//      ya pasados por to_world) y compone la pose con los ejes y sentidos
-//      adaptados a este modelo: ver el detalle en el .cpp (update()).
+//   1. UNA PIEZA POR MATERIAL: 5 en el S-211 (el .obj es una sola pieza; se
+//      separa por material: la pintura en 3, el vidrio y la tobera). Cada
+//      pieza es una malla con su material.
+//   2. Todas las piezas comparten la MISMA matriz local (el modelo ya viene
+//      armado en el archivo); por eso no hay escalados por pieza.
+//   3. update() no toca piezas ni la matriz local: solo arma pose_ (desde el
+//      Práctico 06, con un FlightData: posición de escena + actitud del FDM,
+//      ya pasados por to_world).
 //   4. collect() entrega RenderItems listos para dibujar: el resto del
 //      programa no necesita saber cuántas piezas hay ni cómo están armadas.
 // -----------------------------------------------------------------------------
 
 #pragma once
 
-#include <cstddef>            // std::size_t: índice de la malla que usa cada pieza
-#include <vector>             // std::vector: las mallas, piezas, colores y escalas de textura
+#include <cstddef>            // std::size_t: la cantidad de piezas
+#include <vector>             // std::vector: las mallas y los materiales de las piezas
 
-#include <glm/glm.hpp>        // glm::mat4, vec3, vec2: matrices, colores y escalas de las piezas
+#include <glm/glm.hpp>        // glm::mat4, vec3: la matriz local, la pose y el punto de referencia
 
 #include "core/FlightData.h"  // FlightData: posición y actitud del avión (update)
+#include "core/Material.h"    // Material: kd, ks y ns de cada pieza (P09)
 #include "core/Mesh.h"        // Mesh: las mallas de las piezas, en la GPU
+#include "core/ModeloOBJ.h"   // ModeloOBJ: el modelo leído del .obj (proyecto final)
 #include "core/RenderItem.h"  // RenderItem: lo que collect() entrega para dibujar
-#include "core/Texture.h"     // Texture: camuflaje, chapa o imagen de prueba (puntero, no es dueño)
+#include "core/Texture.h"     // Texture: la imagen de prueba de la tecla U (puntero, no es dueño)
 
-// Práctico 08: apariencia de la aeronave (tecla T recorre las tres primeras;
-// tecla U fuerza la cuarta).
+// Cómo se pinta el avión: las apariencias de la tecla T (proyecto final,
+// Parte 4; decisiones 22, 24 y 25) y la imagen de prueba de la tecla U.
+// Camuflaje y chapa cambian SOLO LA PINTURA (decisión 24): el vidrio de la
+// cabina y la tobera negra quedan siempre con el material del archivo.
+// (Se probaron también un mate militar gris, un metal liso y colores por
+// material, y se sacaron: decisión 25.)
 enum class AparienciaAvion {
-    Camuflaje,       // pintura de camuflaje (con el detalle de la chapa ya
-                     // incorporado) TAL CUAL: el color sale de la textura
-    MetalGris,       // la chapa TIÑE un gris metálico (nariz más oscura, como
-                     // un radomo): un jet de entrenamiento "sin pintar"
-    ColoresPiezas,   // los colores planos del Práctico 04 (uno por pieza): sirven
-                     // para distinguir las piezas, pero parecen de juguete
-    PruebaUV,        // imagen de prueba tal cual, UNA copia por cara (Parte 3)
+    Original,    // los materiales del .mtl: kd = Kd, ks = Ks, ns = Ns (decisión 19)
+    Camuflaje,   // la textura de camuflaje con las (u, v) del modelo, pintura mate
+    Chapa,       // el metal gris teñido por la chapa, con las (u, v) del modelo
+    PruebaUV,    // la imagen de prueba tal cual, con las (u, v) del modelo (P08, Parte 3)
 };
 
 class Aircraft {
 public:
-    // Arma las piezas y sus matrices locales UNA sola vez: genera geometría
-    // y sube las mallas a la GPU. No llamar por cuadro.
-    void init();
+    // Sube a la GPU las mallas del modelo (una por pieza) y arma la matriz
+    // local y el punto de referencia UNA sola vez. No llamar por cuadro.
+    //   modelo : el S-211 ya leído (ResourceManager::load_model_obj), en los ejes
+    //            y las unidades del archivo
+    //   largo  : cuánto tiene que medir el avión, de la nariz a la cola
+    //            [unidades de escena] (el real: 9,31 m = 0,931 u, decisión 5)
+    void init(const ModeloOBJ& modelo, float largo);
 
     // Recalcula SOLO la pose a partir de los datos de vuelo (posición en la
     // ESCENA + actitud phi/theta/psi del FDM, ya pasados por to_world).
     void update(const FlightData& flight);
 
     // Agrega a items un RenderItem por pieza, con la transformación ya
-    // compuesta (pose * local) y lista para dibujar. P09: con el Material de
-    // la pieza (kd = el color de la apariencia; ks y ns según la apariencia).
+    // compuesta (pose * local) y lista para dibujar, y el material de la pieza
+    // (o el de la imagen de prueba).
     void collect(std::vector<RenderItem>& items) const;
 
-    // Práctico 08: cómo se pinta la aeronave (ver AparienciaAvion). La textura
-    // NO es propia (la posee main): solo se guarda el puntero. Con
-    // ColoresPiezas no hace falta textura (puede ir nullptr).
+    // Cómo se pinta el avión (ver AparienciaAvion). La textura NO es propia (la
+    // posee main): solo se guarda el puntero. Camuflaje, Chapa y PruebaUV la
+    // necesitan; las demás apariencias, no (puede ir nullptr).
     void set_apariencia(AparienciaAvion modo, const Texture* textura);
 
+    // Datos para el informe del arranque.
+    std::size_t piezas() const { return mallas_.size(); }   // 5 en el S-211 (una por material)
+    float       escala() const { return escala_; }          // s: unidades de escena por unidad del modelo
+
 private:
-    std::vector<Mesh>          piezas_;    // mallas DISTINTAS (una por malla)
-    std::vector<glm::mat4>     locales_;   // matriz local por PIEZA (fija)
-    std::vector<glm::vec3>     colores_;   // color por PIEZA (P09: el kd del modo "colores")
-    std::vector<std::size_t>   malla_de_;  // qué malla usa cada pieza
-    std::vector<glm::vec2>     escalas_uv_;  // repeticiones de la CHAPA por PIEZA (P08)
-    std::vector<glm::vec2>     escalas_camuflaje_;  // repeticiones del CAMUFLAJE por PIEZA (P08)
-    std::vector<glm::vec3>     colores_metal_;      // gris metálico por PIEZA (P08)
-    AparienciaAvion            apariencia_ {AparienciaAvion::ColoresPiezas};  // P08
-    const Texture*             textura_ {nullptr};  // P08: textura de la apariencia (no propia)
-    glm::mat4                  pose_ {1.0f};
-    glm::vec3                  punto_ref_ {0.0f};  // centro de gravedad
+    std::vector<Mesh>      mallas_;       // una malla por pieza (una por material), en la GPU
+    std::vector<Material>  materiales_;   // el material del archivo de cada pieza (decisión 19)
+    std::vector<bool>      es_pintura_;   // ¿la pieza es pintura? (decisión 24: los juegos solo cambian esas)
+    glm::mat4              local_ {1.0f}; // Mlocal: del archivo al sistema del avión (la misma para todas)
+    float                  escala_ = 1.0f;// s de Mlocal [u por unidad del modelo]
+    AparienciaAvion        apariencia_ {AparienciaAvion::Original};
+    const Texture*         textura_ {nullptr};  // la imagen de prueba (no propia)
+    glm::mat4              pose_ {1.0f};
+    glm::vec3              punto_ref_ {0.0f};   // el centro de gravedad, en el sistema del avión
 };

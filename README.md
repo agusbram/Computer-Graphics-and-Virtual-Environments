@@ -1,4 +1,4 @@
-# CGyAV — Proyecto OpenGL (template + Prácticos 01 a 09)
+# CGyAV — Proyecto OpenGL (template + Prácticos 01 a 09 + proyecto final)
 
 Proyecto base de **Computación gráfica y ambientes virtuales (0494)** — CRUC-IUA.
 Template de aplicación OpenGL moderna (core profile 4.6) con GLFW + GLAD sobre el
@@ -50,7 +50,7 @@ que se desarrollan los prácticos del proyecto integrador
   (módulo `Skybox`, vista sin traslación, método `z = w`) o un **degradé 1D**;
   y **suelo continuado** en el fondo para tapar la banda del "problema de la
   altitud".
-- **Práctico 09** — *Iluminación y niebla* (en curso, parte por parte):
+- **Práctico 09** — *Iluminación y niebla* (completo: las 5 partes y los 3 opcionales):
   - *Parte 1* ✔: la iluminación como **código GLSL compartido**.
     `iluminacion.glsl` se pega delante de cada fragment shader (`glShaderSource`
     con varias cadenas). La línea `#version` la agrega `Shader`, y los errores
@@ -66,7 +66,8 @@ que se desarrollan los prácticos del proyecto integrador
     `RenderItem` en lugar del color (la textura multiplica a `kd`; brillo según
     la apariencia: mate, metal, plástico). **Matriz normal** calculada en la CPU
     por pieza. La nariz y la cola salen de un cono unitario estirado, y el ápice
-    del cono tiene un vértice por gajo. Teclas `V`, `X`, `R` (Blinn-Phong).
+    del cono tiene un vértice por gajo. Teclas `V`, `X`, `R` (Blinn-Phong). (La
+    `X` se sacó en el proyecto final: con el S-211 no cambiaba nada.)
   - *Parte 4* ✔: **niebla exponencial**, `f = 1 − e^(−d/V)` con visibilidad
     `V = 6 km` (98,6 % en el borde del clipmap; 10 km desde la Parte 5), en el código común: terreno,
     suelo continuado y avión a la vez. El cielo se funde con la niebla cerca del
@@ -105,6 +106,26 @@ que se desarrollan los prácticos del proyecto integrador
     R² ≈ 4·10¹¹: multiplicando por el conjugado) están en el módulo `Curvatura`
     y en `curvatura.glsl`. Tecla `F1`: real / sin / exagerada (50 veces más
     chica, para verificar).
+- **Proyecto final** — *AcroFS* (en curso, tarea por tarea; ver
+  [`ProyectoFinal-Decisiones.md`](ProyectoFinal-Decisiones.md)):
+  - *T4, el modelo del S-211, Parte 1* ✔: el `ResourceManager` carga el modelo
+    de la cátedra (`assets/models/s211/s211-v3.obj` + `.mtl`) con la biblioteca
+    **TinyOBJLoader** (la que recomendó el profesor), y `LectorOBJ` lo convierte
+    en una malla por material. Las normales vienen en el archivo; la biblioteca
+    corta los polígonos cóncavos con su recorte de orejas; se **duplican todas
+    las caras** (menos el vidrio) para verlas de los dos lados. Test nuevo, sin
+    ventana. (Primero se hizo con el `.ac` y un lector propio; se cambió al
+    `.obj`: decisiones 26 a 28.)
+  - *T4, Parte 2* ✔: **el S-211 en pantalla** en lugar del avión de primitivas.
+    `Aircraft::init` recibe el modelo ya leído, sube sus 5 piezas y lo lleva a
+    los ejes del avión con **una matriz local** `S(s)·Rx(+90°)·T(−origen)`, a su
+    **largo real** (9,31 m = 0,931 u). El punto de referencia, a 0,438 del largo
+    desde la nariz (la figura de la guía del P04). Cada pieza, con el material
+    del archivo. La cabina queda opaca (el fuselaje está hueco debajo: decisión
+    21).
+  - *T4, Parte 4* ✔: la tecla `T` recorre **original, camuflaje y chapa** (los
+    dos últimos con las coordenadas de textura del modelo; cambian solo la
+    pintura). Se probaron seis juegos y quedaron estos tres.
 
 ---
 
@@ -117,6 +138,8 @@ que se desarrollan los prácticos del proyecto integrador
 - GLAD está incluido en `third_party/glad` (no hace falta instalarlo)
 - **stb_image** (v2.30) está incluido en `third_party/stb` (un solo encabezado;
   no hace falta instalarlo)
+- **TinyOBJLoader** (v2.0.1, MIT) está incluido en `third_party/tinyobjloader` (un
+  solo encabezado; lee el `.obj` y el `.mtl` del S-211; no hace falta instalarlo)
 
 ## Compilación y ejecución
 
@@ -131,7 +154,7 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
   `M` = geomorphing on/off; `N` = niebla on/off. (La tecla representa el bastón: ↑ baja la
   nariz, como en un avión real.)
 - **Teclado (Práctico 08)**: `U` = imagen de prueba UV; `T` = apariencia del avión
-  (camuflaje / metal gris / colores de las piezas);
+  (original / camuflaje / chapa; cambia solo la pintura);
   `I` = filtrado del pasto (con mipmaps / sin mipmaps / "trampa"); `K` = cielo
   cubemap ↔ degradé; `G` = suelo continuado; `1` = solo el nivel fino del LOD;
   `RePág`/`AvPág` = altura sobre el terreno (para medir la banda).
@@ -139,8 +162,7 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
   constante); `D` = reloj del día (detenido / normal: un día en 2 min / rápido:
   30 s); `O`/`P` = atrasar/adelantar la hora 20 min (en la Parte 2 bajaban y
   subían el sol; a la tarde, `P` lo baja); `H` = la hora del sol pintado del
-  cubemap (16:00); `V` = normales del avión como color; `X` = normales
-  del avión con `M` en lugar de la matriz normal (el error); `R` = Phong ↔
+  cubemap (16:00); `V` = normales del avión como color; `R` = Phong ↔
   Blinn-Phong; `J` = color de la niebla (horizonte / gris / cielo sin niebla);
   `C` = corrección gamma (activa / apagada); `Y` = halo del sol (completo /
   solo el cielo / sin halo); `A` = tinte del crepúsculo (con / sin); `Z` =
@@ -165,8 +187,9 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │   │                       #   aeronave.* (material + chapa/camuflaje + luz + niebla) — P08/P09
 │   │                       #   fondo.*    (cielo cubemap/degradé con niebla en el horizonte + suelo continuado iluminado) — P08/P09
 │   │                       #   solid.*    (OBSOLETOS: la versión del P07, ya no se cargan)
-│   └── textures/           # P08: suelo/ (pasto), cielo/ (cubemap), avion/ (chapa CC0),
-│                           #      prueba/ (imagen UV) + LICENCIAS.md (avion/: chapa CC0 + camuflaje generado)
+│   ├── textures/           # P08: suelo/ (pasto), cielo/ (cubemap), avion/ (chapa CC0),
+│   │                       #      prueba/ (imagen UV) + LICENCIAS.md (avion/: chapa CC0 + camuflaje generado)
+│   └── models/             # proyecto final: s211/s211-v3.obj + .mtl (el S-211 de la cátedra) + LICENCIAS.md
 ├── libs/
 │   └── dlfdm/              # librería de dinámica de vuelo (FDM, Práctico 06)
 ├── src/
@@ -180,7 +203,7 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │       ├── DiaNoche.h/.cpp     # reloj del día: el sol gira, se calienta y se apaga; la noche, la luna, el crepúsculo y las estrellas (P09, opcional)
 │       ├── Curvatura.h/.cpp    # curvatura de la Tierra: caída, horizonte, rayo contra la esfera, sin perder precisión (P09, opcional 3)
 │       ├── Primitives.h/.cpp   # cube(), cylinder(), cone() (ápice por gajo, P09) y sphere() (opcional)
-│       ├── Aircraft.h/.cpp     # modelo de la aeronave: piezas + locales + pose (+ material por apariencia, P09)
+│       ├── Aircraft.h/.cpp     # el avión: el S-211 en la escena (mallas, matriz local, punto de referencia, pose, materiales)
 │       ├── Material.h          # {kd, ks, ns}: coeficientes de Phong de una pieza (P09)
 │       ├── RenderItem.h        # item de dibujo {mesh, model, material, morph, textura, escala_uv} (P04; LOD P07; textura P08; material P09)
 │       ├── Texture.h/.cpp      # dueño único de una textura (2D / cubemap / 1D, DSA, mipmaps) (P08)
@@ -191,17 +214,21 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │       ├── FlightData.h        # datos de vuelo compartidos + to_world() (P06)
 │       ├── InputHandler.h/.cpp # mouse + teclado -> cámara y comandos del FDM
 │       ├── Terrain.h/.cpp      # terreno procedural + LOD por geometry clipmaps (P07)
-│       ├── ResourceManager.h   # cache de recursos (C++ puro, sin OpenGL): shaders e imágenes (P08)
-│       └── ResourceManager.cpp
+│       ├── ResourceManager.h   # cache de recursos (C++ puro, sin OpenGL): shaders, imágenes (P08) y modelos OBJ (final)
+│       ├── ResourceManager.cpp
+│       ├── ModeloOBJ.h         # un modelo OBJ leído: materiales del .mtl + una pieza (MeshData) por material (final)
+│       └── LectorOBJ.h/.cpp    # lee un .obj + .mtl con TinyOBJLoader y duplica las caras opacas (final)
 ├── tests/
 │   ├── main_test_rm.cpp        # test standalone del ResourceManager
 │   ├── main_test_primitives.cpp# verificación de winding por producto vectorial
 │   ├── main_test_normales.cpp  # normales: borde x 2 del terreno, ápice del cono, matriz normal (P09)
 │   ├── main_test_dia_noche.cpp # día/noche: recorrido, reloj, color del sol, hora como texto, noche, luna, crepúsculo y estrellas (P09)
-│   └── main_test_curvatura.cpp # curvatura: caída, horizonte, rayo contra la esfera, normal, malla = suelo continuado (P09)
+│   ├── main_test_curvatura.cpp # curvatura: caída, horizonte, rayo contra la esfera, normal, malla = suelo continuado (P09)
+│   └── main_test_obj.cpp       # lector OBJ: un modelo chico (materiales, copias al revés, errores) y el S-211 (final)
 ├── third_party/
 │   ├── glad/               # cargador de funciones OpenGL
 │   ├── FastNoiseLite/      # ruido procedural para el heightmap (Práctico 07)
+│   ├── tinyobjloader/      # tiny_obj_loader.h v2.0.1 (MIT): leer el .obj y el .mtl del S-211 (proyecto final)
 │   └── stb/                # stb_image.h: decodificar PNG/JPG (Práctico 08)
 ├── tools/
 │   ├── generar_imagen_prueba_uv.py # genera la imagen de prueba asimétrica (P08)
@@ -226,6 +253,8 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 ├── Practico09-Decisiones.md       # apuntes del P09: decisiones tomadas (1-15) + cada parte hecha
 ├── Practico09-Consultas.md        # FAQ del P09
 ├── docs-p09/img/                  # capturas del P09
+├── ProyectoFinal-Decisiones.md     # apuntes del proyecto final: decisiones (1-28) + cada parte hecha
+├── docs-final/img/                # capturas del proyecto final
 └── Arquitectura-Proyecto.md       # arquitectura en capas (destino del proyecto, para más adelante)
 ```
 
@@ -233,11 +262,12 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 
 El enunciado pide un programa de prueba que demuestre el cacheo, compilable en
 forma aislada (sin OpenGL). Desde el Práctico 08 necesita también el encabezado
-de stb_image:
+de stb_image, y desde el proyecto final, el lector OBJ y TinyOBJLoader
+(`ResourceManager` los usa para cargar modelos):
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb src/core/ResourceManager.cpp \
-    tests/main_test_rm.cpp -o build/test_rm && ./build/test_rm
+g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader \
+    src/core/ResourceManager.cpp src/core/LectorOBJ.cpp tests/main_test_rm.cpp -o build/test_rm && ./build/test_rm
 ```
 
 Demuestra: carga desde disco, caché (segundo pedido no relee), aviso ante clave
@@ -365,7 +395,30 @@ g++ -std=c++17 -Wall -Wextra -I./src src/core/Curvatura.cpp tests/main_test_curv
     -o build/test_curvatura && ./build/test_curvatura
 ```
 
+### Test del lector OBJ (proyecto final)
+
+`tests/main_test_obj.cpp` prueba el lector sin abrir una ventana. Primero, con un
+modelo chico escrito en el mismo test (un cuadrado de pintura y un triángulo de
+vidrio): los materiales del `.mtl`, una pieza por material, las normales y las
+(u, v) del archivo, la **copia al revés** de las caras opacas (sí en la pintura,
+no en el vidrio), la línea ignorada, un triángulo sin normales (se calcula la de
+la cara) y los **errores** (un índice fuera de rango, un modelo vacío, un archivo
+que no existe). Después, el **S-211**: 5 materiales, 5 piezas, 5310 triángulos
+del archivo y 10 242 con las copias, la caja del modelo, las normales unitarias y,
+en cada pieza opaca, la suma de las normales geométricas da cero (cada cara tiene
+su copia). 27 verificaciones.
+
+```bash
+g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader \
+    src/core/ResourceManager.cpp src/core/LectorOBJ.cpp tests/main_test_obj.cpp -o build/test_obj && ./build/test_obj
+```
+
 ## Armado de la aeronave (Práctico 04)
+
+> **Desde el proyecto final** el avión es el modelo poligonal del S-211 (ver
+> [`ProyectoFinal-Decisiones.md`](ProyectoFinal-Decisiones.md), T4, Parte 2): el
+> armado de primitivas de esta sección es la historia del P04 al P09. La pose
+> (`update`) y `collect()` siguen siendo los de acá.
 
 La escena del Práctico 03 se reemplaza por **un solo modelo**: la aeronave,
 compuesta por varias primitivas y encapsulada en el módulo `Aircraft`.
@@ -509,7 +562,7 @@ Losasso & Hoppe 2004 y GPU Gems 2 cap. 2).
 | `Texture.h/.cpp` (nuevo) | dueño único (mismas reglas que `Mesh`); 4 etapas en DSA; `load_2d` (mipmaps `⌊log₂⌋+1`), `load_cubemap`, `load_1d`; muestreo **cambiable** (`set_muestreo`) |
 | `RenderItem` | `const Texture* textura` (no dueño; `nullptr` = color plano) + `escala_uv` |
 | `Terrain` | `(u, v)` = posición en el **mundo** módulo 5120 u (continua entre niveles del LOD y con el fondo) |
-| `Aircraft` | `AparienciaAvion` (tecla `T`): **camuflaje** (textura generada, tileable, con detalle de chapa), **metal gris** (chapa CC0 que tiñe un gris) o colores del P04; `U` = imagen de prueba |
+| `Aircraft` | `AparienciaAvion` (tecla `T`): **camuflaje** (textura generada, tileable, con detalle de chapa), **metal gris** (chapa CC0 que tiñe un gris) o colores del P04; `U` = imagen de prueba. *(Con el S-211, la `T` es original / camuflaje / chapa: proyecto final, decisión 25.)* |
 | `Skybox.h/.cpp` (nuevo) | cubo + cubemap + degradé 1D + suelo continuado; vista sin traslación; método (b) `z = w` + `GL_LEQUAL`; sin recorte de caras |
 | Shaders | `terreno.*`, `aeronave.*` y `fondo.*` (un programa por tipo de objeto); `solid.*` quedan obsoletos |
 | `main.cpp` | carga de imágenes/texturas (y su liberación de la CPU), dos listas de dibujo, fondo al último, teclas U/T/I/K/G/1/RePág/AvPág |
@@ -570,6 +623,14 @@ Ver [`Practico09-Decisiones.md`](Practico09-Decisiones.md) y [`Practico09-Consul
 
 ## Documentación de los prácticos
 
+- [`ProyectoFinal-Decisiones.md`](ProyectoFinal-Decisiones.md) — proyecto final:
+  el material de clase que se usa, el estado de cada tarea, las decisiones (11
+  antes de implementar, 4 de la Parte 1 del S-211, 1 sobre el *normal mapping*,
+  que no se hace, 3 de la Parte 2, 1 que sacó la tecla `X`, 1 que dejó la cabina
+  opaca, 4 de la Parte 4 y 3 de la migración al `.obj`) y cada parte hecha (T4,
+  Parte 1: el lector, primero del `.ac` y después del `.obj` con TinyOBJLoader;
+  Parte 2: el S-211 en pantalla, la matriz local, el punto de referencia y los
+  materiales del archivo; Parte 4: las apariencias).
 - [`Arquitectura-Proyecto.md`](Arquitectura-Proyecto.md) — arquitectura en capas
   del proyecto (aplicación / sistemas / datos), destino del simulador.
 - [`Practico09-Decisiones.md`](Practico09-Decisiones.md) — iluminación y niebla:
@@ -639,7 +700,7 @@ Ver [`Practico09-Decisiones.md`](Practico09-Decisiones.md) y [`Practico09-Consul
 
 Simulador de acrobacias aéreas (entrega final con defensa oral). Módulos por clase:
 shaders ✔ → primitivas 3D/Mesh/Shader ✔ → matrices ✔ (matriz de modelo) → aeronave ✔ →
-cámara ✔ → FDM/game loop/input ✔ → terreno + LOD (clipmaps) ✔ → niebla leve ✔ (mejorar en P09) → texturas + cielo ✔ (P08) → iluminación + niebla + gamma (P09; mejora propia: curvatura de la Tierra) → modelo del S-211 → cámaras → HUD → circuito de navegación.
+cámara ✔ → FDM/game loop/input ✔ → terreno + LOD (clipmaps) ✔ → niebla leve ✔ (mejorar en P09) → texturas + cielo ✔ (P08) → iluminación + niebla + gamma ✔ (P09; mejora propia: curvatura de la Tierra) → modelo del S-211 ✔ (el `.obj` con TinyOBJLoader) → `Renderer` → cámaras → HUD → circuito de navegación.
 
 Requerimientos mínimos (consigna del aula virtual, 29-nov): escenario 3D, aeronave
 con actitud correcta, HUD (3 instrumentos: horizonte artificial, velocidad y
