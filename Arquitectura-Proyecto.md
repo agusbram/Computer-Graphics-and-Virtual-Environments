@@ -2,10 +2,11 @@
 
 Apunte de referencia con la arquitectura en capas propuesta en la clase
 (11 de septiembre, filmina de arquitectura) para el proyecto integrador
-(*Simulador de Acrobacias Aéreas*). Queda como **constancia en memoria**:
-todavía NO se aplica al código (se adaptará cuando lleguen los prácticos de
-cámara/FDM/etc.), pero sirve para saber hacia dónde se va y no terminar con
-un `main.cpp` gigante.
+(*Simulador de Acrobacias Aéreas*). Se fue aplicando **práctico por
+práctico** (ver "Cómo encaja con lo que ya existe"). En el proyecto final el
+usuario decidió seguirla **tal cual, al 100 %** (T9, decisiones 29 a 36 de
+`ProyectoFinal-Decisiones.md`): lo que falta está en la última sección,
+"Revisión del 24-dic".
 
 ---
 
@@ -168,7 +169,8 @@ La arquitectura es el **destino**; el código actual ya da pasos hacia ella:
 - **Circuito / maniobras**: `CircuitState` + `GameLogic`.
 - **`Renderer`** (pendiente: se hace **después del S-211 y antes de las
   cámaras, el HUD y el circuito**, proyecto final, decisión 1): sacar el dibujo
-  de `main`. Ver la sección siguiente, "Estado actual frente a la propuesta".
+  de `main`. Ver "Estado actual frente a la propuesta" y, con lo decidido el
+  24-dic (la filmina completa), "Revisión del 24-dic".
 
 No conviene crear los módulos vacíos antes de tiempo: cada capa llega con su
 práctico.
@@ -286,3 +288,98 @@ De lo más barato y seguro a lo más caro:
 igual. Probar los tres programas (terreno, avión, fondo) y todas las teclas de
 verificación del P09: B, X, R, J, N, K y L. Los tests (`test_rm`,
 `test_primitives`, `test_normales`) tienen que seguir pasando.
+
+---
+
+## Revisión del 24-dic: lo que falta para cubrir la filmina al 100 % (proyecto final, T9)
+
+El usuario pidió seguir la filmina **tal cual** (págs. 11 y 12 de
+`05-CGyAV - Presentacion practico - 11Sep26.pdf`, la presentación del P04).
+Se comparó **caja por caja** con el código del 24-dic (después del S-211,
+commit `32c8b0e`). Las decisiones que salieron son la 29 a la 36 de
+`ProyectoFinal-Decisiones.md`.
+
+**Los colores de la filmina** coinciden con los cuatro criterios de su tabla:
+rojo = input/física (FDM, InputHandler, CameraSystem), verde = lógica/CG
+(Scene, HUD, GameLogic), violeta = transversal (Application y Renderer: la
+orquestación y el pipeline de la GPU), gris = infraestructura/datos
+(ResourceManager y las estructuras compartidas).
+
+| Caja de la filmina | Qué pide | Cómo estaba (24-dic) | Qué falta |
+|---|---|---|---|
+| Application · main.cpp | Inicializar, correr el game loop y orquestar. "No dibuja ni crea modelos" (clase del 11-sep). | 1643 líneas: dibuja, compila los shaders, es dueño de las texturas, calcula la luz de cada cuadro y atiende 26 teclas. | Que haga solo lo suyo (pierde más de 600 líneas). |
+| FDM | Física de vuelo. | La librería `dlfdm`, usada directo desde `main`. | La clase `FDM` (decisión 33). |
+| InputHandler | Teclado y joystick. | Los mandos y el mouse ✔; las teclas de opciones están en el `key_callback` de `main`. | Pasarle esas teclas (decisión 34). Joystick: opcional. |
+| CameraSystem | 3 vistas, matrices. | 1 vista (la orbital). | La cabina y la *fly-by* (T6). |
+| Scene | Terreno, skybox y modelo; **no emite draw calls**. | Tres clases sueltas que coordina `main`; el `Skybox` se dibuja solo. | La clase `Scene` (decisión 30) y el fondo como datos. |
+| HUD | Instrumentos, overlay 2D. | No existe. | T5. |
+| GameLogic | Checkpoints y maniobras (las maniobras quedaron sin efecto: requisito 10). | No existe. | T7. |
+| Renderer | Pipeline OpenGL, draw calls, estado de la GPU. | **No existe:** dibujan `main` y el `Skybox`. | **T9** (decisiones 31, 32 y 35). |
+| ResourceManager | Carga y cachea shaders, texturas y modelos; nada gráfico. | ✔ Completo (desde el S-211, también modelos), sin llamadas a OpenGL. | — |
+| FlightData | Datos de vuelo (pitch, roll, hdg…), sin lógica. | Incluye `dlfdm/defines.h` y trae `to_world()`. | Solo datos (decisión 33); en T5, velocidad, altitud y velocidad vertical (el "…"). |
+| CircuitState | Waypoints. | No existe. | T7. |
+| CameraData | Datos de la cámara. | Vista y proyección; el ojo lo calcula `main` con `inverse(vista)`. | Agregar el ojo. |
+
+**Lo que ya cumplía:** `Shader`, `Mesh` y `primitives` hacen lo de la tabla
+(y también `Texture` y `LectorOBJ`, que se agregaron después), y **ningún
+sistema incluye a otro** ("sin dependencias cruzadas"). Dos estructuras que no
+son solo datos: `Iluminacion` (incluye `Shader.h` y envía uniforms: trabajo
+del `Renderer`) e `ImageData` (vive dentro de `ResourceManager.h`).
+
+### El plan (T9 ampliada)
+
+Cada parte deja el programa **igual a la vista** (capturas antes y después,
+todas las teclas y los seis tests):
+
+1. ✔ Carpetas por capa, solo mover archivos (decisión 29; hecha el 24-dic).
+2. El `Renderer` dibuja el terreno y el avión; `Iluminacion` queda solo datos.
+3. El `Renderer` dibuja también el fondo; el `Skybox` entrega datos.
+4. La clase `FDM`; `FlightData`, `CameraData` e `ImageData`, solo datos.
+5. La `Scene`.
+6. Las teclas de opciones en el `InputHandler`.
+
+El orden es el de la decisión 38, y la capa de aplicación sigue siendo
+`main.cpp`, más corto (decisión 37: el profesor no propone una clase
+`Application`). Después, cada caja que falta
+llega con su tarea: las 3 vistas de `CameraSystem` (T6), el `HUD` y la
+segunda pasada del `Renderer` (T5), `CircuitState` y `GameLogic` (T7). Con T7
+existen las 12 cajas de la filmina.
+
+**El orden del cuadro** (decisión 35, de la clase del 18/11): borrar → opacos
+(terreno, avión, aros) → fondo (`z = w`) → translúcidos → HUD. Cada pasada se
+programa cuando llega su contenido.
+
+### Las carpetas (Parte 1, 24-dic)
+
+```
+src/
+├── main.cpp            aplicación (Application · main.cpp, decisión 37)
+├── sistemas/           CameraSystem, InputHandler (después: Renderer, FDM, HUD, GameLogic)
+│   └── escena/         Aircraft, Terrain, Skybox, DiaNoche, Curvatura (después: Scene)
+├── infraestructura/    ResourceManager, LectorOBJ, Shader, Mesh, Texture, Primitives
+└── datos/              FlightData, CameraData, CameraCommand, Iluminacion, Material,
+                        RenderItem, MeshData, ShaderSource, ModeloOBJ (después: CircuitState)
+```
+
+Cada `#include` lleva su carpeta (`#include "infraestructura/Mesh.h"`), así que
+las dependencias entre capas se ven en el código. **Mapa del 24-dic**, quién
+incluye a quién (sin contar el propio `.h`):
+
+```
+datos/:            ModeloOBJ -> MeshData
+                   Iluminacion -> infraestructura/Shader              <- Parte 2 lo saca
+                   RenderItem -> Material, infraestructura/Mesh, Texture  <- Parte 4: declarar las clases
+                   FlightData -> dlfdm/defines.h (to_world)           <- Parte 4
+infraestructura/:  Mesh, Primitives -> datos/MeshData;  Shader -> datos/ShaderSource
+                   LectorOBJ -> datos/ModeloOBJ;  ResourceManager -> datos/ModeloOBJ, ShaderSource, LectorOBJ
+                   Texture.cpp -> ResourceManager (solo por ImageData)  <- Parte 4
+sistemas/:         CameraSystem -> datos/CameraCommand, CameraData;  InputHandler -> datos/CameraCommand
+                   escena/Aircraft -> datos/(FlightData, Material, ModeloOBJ, RenderItem), infraestructura/(Mesh, Texture)
+                   escena/Terrain  -> datos/(MeshData, RenderItem), infraestructura/(Mesh, Texture)
+                   escena/Skybox   -> datos/Iluminacion, infraestructura/(Mesh, ResourceManager, Shader, Texture, Primitives)
+                   escena/DiaNoche, escena/Curvatura -> nada del proyecto (solo glm)
+main.cpp:          todos
+```
+
+**Ningún sistema incluye a otro**, y ni los datos ni la infraestructura incluyen
+un sistema.

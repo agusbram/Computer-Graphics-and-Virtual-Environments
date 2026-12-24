@@ -8,11 +8,11 @@
 // pasaría desapercibido, porque el descarte de caras traseras está apagado.
 //
 // Compila sin OpenGL (solo glm + primitives):
-//   g++ -std=c++17 -Wall -Wextra -I./src src/core/Primitives.cpp tests/main_test_primitives.cpp -o build/test_primitives
+//   g++ -std=c++17 -Wall -Wextra -I./src src/infraestructura/Primitives.cpp tests/main_test_primitives.cpp -o build/test_primitives
 // -----------------------------------------------------------------------------
 
-#include "core/MeshData.h"    // MeshData: lo que devuelven las primitivas
-#include "core/Primitives.h"  // las funciones que se prueban (cube, cylinder, cone, ...)
+#include "datos/MeshData.h"              // MeshData: lo que devuelven las primitivas
+#include "infraestructura/Primitives.h"  // las funciones que se prueban (cube, cylinder, cone, ...)
 
 #include <glm/glm.hpp>        // glm::dot, cross, vec3: verificar normales y orientación
 #include <iostream>           // std::cout: informar cada prueba

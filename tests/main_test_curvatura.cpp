@@ -22,7 +22,7 @@
 // Los valores "exactos" se calculan acá con double (unas 16 cifras).
 //
 // Compilar y correr (desde la raíz del proyecto; es UNA sola línea):
-//   g++ -std=c++17 -Wall -Wextra -I./src src/core/Curvatura.cpp tests/main_test_curvatura.cpp -o build/test_curvatura && ./build/test_curvatura
+//   g++ -std=c++17 -Wall -Wextra -I./src src/sistemas/escena/Curvatura.cpp tests/main_test_curvatura.cpp -o build/test_curvatura && ./build/test_curvatura
 // -----------------------------------------------------------------------------
 
 #include <cmath>             // std::fabs, std::sqrt, std::sin, std::isinf
@@ -33,7 +33,7 @@
 
 #include <glm/glm.hpp> // glm::vec2, vec3, length, dot, normalize, radians, degrees
 
-#include "core/Curvatura.h"   // ModoCurvatura, radio_tierra, caida, vertical_local, inclinar_normal,
+#include "sistemas/escena/Curvatura.h"  // ModoCurvatura, radio_tierra, caida, vertical_local, inclinar_normal,
                               // horizonte_depresion_grados, horizonte_distancia, distancia_al_suelo
 
 static int fallas = 0;

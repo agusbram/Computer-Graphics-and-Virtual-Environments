@@ -11,7 +11,7 @@ La consigna, la rúbrica y el estado de cada requisito están en [`docs-ia/Proye
 Cumplir lo que falta de los requisitos mínimos, en el orden de la decisión 1:
 
 1. el **modelo poligonal del S-211** que propone la cátedra (requisito 2);
-2. el código ordenado con un **`Renderer`** (rúbrica, área 5);
+2. la **arquitectura de la filmina del 11-sep, completa**: el `Renderer`, la `Scene`, el módulo del FDM y las teclas en el `InputHandler` (rúbrica, área 5; decisiones 29 a 36);
 3. **dos cámaras más**: la de cabina y la *fly-by* (requisito 5);
 4. el **HUD** con altímetro, velocímetro e indicador de actitud (requisito 3);
 5. el **circuito de navegación**: 10 aros en orden, con aviso al pasar cada uno (requisito 10);
@@ -32,6 +32,8 @@ Leído el 22-dic: las clases de noviembre (`Clase 4/6/11/18/27 noviembre.md`, so
 | `Unidad 12/intrumentos-2d/` | SVG de instrumentos por capas (licencia MIT, Marek M. Cel): altímetro, velocímetro, indicador de actitud, VSI, rumbo, coordinador de viraje, piezas de un EADI y un EHSI. 4 fuentes. | HUD |
 | Unidad IX-3 y clases del 4/11 y 6/11 | Trazado de rayos: reflexión `d − 2(d·n)n`, Fresnel–Schlick (`F0 = 0,04` para vidrio), intersección rayo–plano `t = n·(v0 − O)/(n·d)`. | Paso por un aro (T7); reflejo de la cabina (decisión 7) |
 | Clase 11/11 | Procesamiento de imágenes. | Nada obligatorio |
+| Filmina del 11-sep (`05-CGyAV - Presentacion practico - 11Sep26.pdf`, págs. 11 y 12) y `Clase 11 septiembre.md` | La **arquitectura en capas**: aplicación (`Application · main.cpp`), sistemas (FDM, InputHandler, CameraSystem, Scene, HUD, GameLogic, Renderer), `ResourceManager` y datos compartidos (FlightData, CircuitState, CameraData), con la tabla de qué hace y qué **no** hace cada módulo. "main orquesta todo […]. No dibuja ni crea modelos." Los colores de la filmina coinciden con los cuatro criterios de su tabla (rojo: input/física; verde: lógica/CG; violeta: transversal; gris: infraestructura/datos). | T9 |
+| Guías del P02 y del P06 | Los módulos en **subcarpetas** ("sólo hay que agregar el subdirectorio de los módulos a la variable LIB_DIRS"); los objetos con recursos de OpenGL tienen que morir **con el contexto vivo** ("un bloque { } alrededor de los objetos alcanza"); el esqueleto del game loop en `main`, con `escena.update(...)` y `camara.update(...)`. | T9 |
 
 ---
 
@@ -43,7 +45,8 @@ Leído el 22-dic: las clases de noviembre (`Clase 4/6/11/18/27 noviembre.md`, so
 | | 2. El avión en pantalla, con la escala real y sus materiales | ✔ hecha (23-dic) |
 | | 3. La cabina transparente | ✘ descartada (23-dic, decisión 21): los vidrios quedan opacos |
 | | 4. Las apariencias (tecla `T`): original, camuflaje y chapa | ✔ hecha (23-dic) |
-| T9 — `Renderer` | — | pendiente |
+| T9 — La arquitectura de la filmina (`Renderer`) | Decisiones 29 a 38 (24-dic). 1. Las carpetas por capa | ✔ hecha (24-dic) |
+| | 2. El `Renderer` (terreno y avión) · 3. el fondo · 4. `FDM` y datos · 5. `Scene` · 6. teclas | pendientes (en ese orden, decisión 38) |
 | T6 — Cámaras de cabina y *fly-by* | — | pendiente |
 | T5 — HUD | — | pendiente |
 | T7 — Circuito de 10 aros | — | pendiente |
@@ -131,7 +134,35 @@ El usuario pidió pasar el S-211 al `.obj` + `.mtl`: el código queda más fáci
 
 ---
 
+## Decisiones de T9 — la arquitectura de la filmina, completa (24-dic)
+
+El usuario pidió seguir **tal cual** la arquitectura de la filmina del 11-sep y cubrirla al 100 %. Antes de preguntar se comparó el código con la filmina, caja por caja (detalle en `Arquitectura-Proyecto.md`, "Revisión del 24-dic"). Lo que faltaba: el **`Renderer`** (dibujaban `main` y el `Skybox`), una **`Scene`** que agrupe el terreno, el cielo y el avión, el **módulo del FDM**, las **teclas de opciones** en el `InputHandler` y tres estructuras que no eran solo datos (`Iluminacion`, `FlightData` e `ImageData`). `HUD`, `GameLogic` y `CircuitState` llegan con sus tareas (T5 y T7).
+
+| # | Pregunta | Decisión | Por qué |
+|---|---|---|---|
+| 29 | ¿Cómo se organizan los archivos? | **Carpetas por capa:** `src/main.cpp` (aplicación), `src/sistemas/` (con `escena/` adentro: `Scene`, `Terrain`, `Skybox`, `Aircraft`, `DiaNoche`, `Curvatura`), `src/infraestructura/` (`ResourceManager`, `LectorOBJ`, `Shader`, `Mesh`, `Texture`, `Primitives`) y `src/datos/`. Se mueven con `git mv`, en una parte propia y sin cambiar código. | El árbol muestra las capas de la filmina sin abrir un archivo, y los módulos nuevos nacen en su lugar. La guía del P02 ya lo preveía ("sólo hay que agregar el subdirectorio de los módulos a la variable LIB_DIRS"), y el esqueleto del trazador de rayos de la cátedra también usa subcarpetas (`src/rt/`, `src/escenas/`). |
+| 30 | ¿Hay una clase `Scene`? | **Sí.** Es dueña de `Terrain`, `Skybox`, `Aircraft`, `DiaNoche` y las texturas de la escena; calcula la `Iluminacion` de cada cuadro (hoy, ~110 líneas de `main`) y entrega las piezas a dibujar. En T7 suma los aros. | Es la caja "Scene (terreno, skybox, modelo)" de la filmina, y la guía del P06 ya escribe `escena.update(...)` en el game loop. Es lo que más achica `main`; las clases de adentro no cambian. |
+| 31 | ¿Cómo sabe el `Renderer` con qué programa dibujar cada pieza? | **Lo dice el `RenderItem`:** un campo `programa` (terreno o aeronave), como ya dice qué textura usa. Hay una sola lista. | El `Renderer` no sabe qué es un terreno o un avión: recibe malla, matriz, material y programa ("no sabe cómo se construye el avión ni el cielo", clase del 11-sep). Los aros de T7 entran sin tocarlo. |
+| 32 | ¿Quién es dueño de los shaders y de las texturas? | Los **3 programas** (terreno, aeronave y fondo) y sus uniforms, del **`Renderer`**; las **texturas, de quien las usa** (la `Scene` y el `Skybox`). `main` no queda dueño de nada de la GPU. | El programa es parte del pipeline ("Renderer: pipeline OpenGL, estado de GPU"); qué imagen lleva cada pieza lo decide la escena (teclas `U`, `T` e `I`). El `RenderItem` ya lleva la textura como puntero no dueño. |
+| 33 | ¿El FDM es un módulo propio? | **Sí: una clase `FDM`** que envuelve a `dlfdm::FDMSolver`. Arranca en el trim, da **un paso** de 1/120 s y entrega `FlightData` (`to_world` pasa adentro y `FlightData` queda solo datos). El acumulador sigue en el game loop de `main`. | Tiene su caja en la filmina, y la rúbrica pide "integración correcta del FDM provisto". El game loop es de la aplicación (filmina: "punto de entrada, game loop, orquestación"). |
+| 34 | ¿Dónde se atienden las teclas de opciones? | En el **`InputHandler`**, que entrega un struct de solo datos (`Opciones`) con lo que hoy guarda `AppContext`; cada módulo lee lo suyo. | La filmina: "InputHandler: teclado / joystick". Hoy son ~210 líneas de `main` (26 teclas). Las teclas de las cámaras (T6) nacen ahí. |
+| 35 | ¿Se crean ahora las pasadas de translúcidos y del HUD? | **No.** Se fija y se documenta el **orden del cuadro** (borrar → opacos → fondo → translúcidos → HUD), pero cada pasada se programa cuando llega su contenido: el HUD en T5; los translúcidos en T7, si los aros pasados son semitransparentes. Tampoco se crean vacíos `HUD`, `GameLogic` ni `CircuitState`. | El código vacío no se puede probar ni mostrar; es la regla de siempre ("cada capa llega con su práctico"). El orden es el de la clase del 18/11. |
+| 36 | ¿Qué se hace con el `.gitignore`? | Se **anclan sus patrones a la raíz** (`/02*`, `/Terr*`, …). | Sin la `/` valían en cualquier carpeta: `02*` a `08*` (pensados para las presentaciones de la raíz) dejaban afuera **17 capturas** de la documentación (las 02 a 08 de `docs-p08/img/`, `docs-p09/img/` y `docs-final/img/`), y `Terr*` coincidía con `src/core/Terrain.*`: al mover archivos de carpeta (decisión 29) con `mv` en lugar de `git mv`, habrían salido del repositorio sin aviso. Verificado: lo de la raíz sigue ignorado y las 17 capturas aparecen en `git status`. |
+
+Las dos últimas, después de buscar qué dicen las clases y las guías (lo pidió el usuario):
+
+| # | Pregunta | Decisión | Por qué |
+|---|---|---|---|
+| 37 | ¿La capa de aplicación es `main.cpp` o una clase `Application`? | **`main.cpp`**, mucho más corto: crea la ventana y el contexto, crea los sistemas, corre el game loop y atiende los callbacks de GLFW. | El profesor no propone la clase: la filmina dice "Application · main.cpp" y su tabla "main / Application" (dos nombres de la misma capa); el apunte del 11-sep habla de `main` ("orquesta todo, gestiona los módulos y ejecuta el programa"); la guía del P06 escribe el game loop en `main` (`escena.update(...)`, `camara.update(...)`); la guía del P02 resuelve el orden de destrucción con "un bloque { } alrededor de los objetos", y su plantilla y el esqueleto del trazador de rayos tienen todo en `main`. Una clase movería el mismo código a otro archivo y agregaría una trampa: los miembros se destruyen **después** del cuerpo del destructor, así que si el destructor cierra la ventana, los objetos de la GPU mueren sin contexto (violación de segmento). |
+| 38 | ¿En qué orden se hacen las partes? | **Carpetas → `Renderer` → fondo → `FDM` y datos → `Scene` → teclas.** | El profesor no fija un orden para esto: la filmina dice **qué** módulos hay, no **cuándo** se hacen (sus únicos órdenes son de funcionalidades: el roadmap del 21-ago y las prioridades del 27/11, ya seguidos por la decisión 1). El orden **no cambia la arquitectura final**, solo cómo queda el programa entre una parte y otra. Las carpetas van primero para que lo nuevo nazca en su lugar; el `Renderer`, enseguida, porque es lo más importante; el fondo lo completa; el `FDM` es chico e independiente; las teclas van al final porque las `Opciones` las leen la `Scene` y el `Renderer`. |
+
+**Arreglos chicos del mismo día:** se restauró el comentario de `LectorOBJ.h` (líneas 4 a 6, se había borrado parte del texto) y se sacó una línea vieja de la consola ("aeronave : escena compuesta por primitivas"). Compila sin avisos y los seis tests pasan.
+
+---
+
 ## T4 — El modelo del S-211
+
+> **Rutas:** los archivos que siguen existiendo se citan con su ruta de hoy (desde el 24-dic, en carpetas por capa: decisión 29). Los del lector AC3D (Parte 1, primera versión) se borraron antes de la mudanza y quedan con la ruta de entonces, `src/core/`.
 
 ### Parte 1 — El lector AC3D (22-dic) — *historia: se reemplazó por el lector OBJ (abajo, decisiones 26 a 28)*
 
@@ -227,10 +258,10 @@ La **Parte 2**: el avión en pantalla (hecha el 23-dic, abajo).
 |---|---|
 | `third_party/tinyobjloader/tiny_obj_loader.h` (nuevo) | La biblioteca, v2.0.1, bajada del repositorio oficial. Su licencia (MIT) está al principio del archivo. |
 | `assets/models/s211/s211-v3.obj` y `.mtl` (nuevos) | El modelo, copiado **sin cambios** del zip de la cátedra (el `.ac` se borró). |
-| `src/core/ModeloOBJ.h` (nuevo) | Solo datos: los materiales del `.mtl` (`MaterialOBJ`: Kd, Ks, Ns y la opacidad) y una pieza por material (`PiezaOBJ`), más los contadores. |
-| `src/core/LectorOBJ.h/.cpp` (nuevo) | `leer_obj(archivo)` y `leer_obj_de_texto(obj, mtl)` (para el test). Llama a TinyOBJLoader y convierte. |
-| `src/core/ResourceManager.h/.cpp` | `load_model_obj` / `get_model_obj` en lugar de los del AC3D. |
-| `src/core/Aircraft.h/.cpp`, `src/main.cpp` | Usan `ModeloOBJ`. La matriz local, el punto de referencia y las apariencias **no cambiaron**: las coordenadas del `.obj` son las mismas. |
+| `src/datos/ModeloOBJ.h` (nuevo) | Solo datos: los materiales del `.mtl` (`MaterialOBJ`: Kd, Ks, Ns y la opacidad) y una pieza por material (`PiezaOBJ`), más los contadores. |
+| `src/infraestructura/LectorOBJ.h/.cpp` (nuevo) | `leer_obj(archivo)` y `leer_obj_de_texto(obj, mtl)` (para el test). Llama a TinyOBJLoader y convierte. |
+| `src/infraestructura/ResourceManager.h/.cpp` | `load_model_obj` / `get_model_obj` en lugar de los del AC3D. |
+| `src/sistemas/escena/Aircraft.h/.cpp`, `src/main.cpp` | Usan `ModeloOBJ`. La matriz local, el punto de referencia y las apariencias **no cambiaron**: las coordenadas del `.obj` son las mismas. |
 | `tests/main_test_obj.cpp` (nuevo) | El test: 27 verificaciones. |
 | `Makefile` | Agrega `./third_party/tinyobjloader` a los encabezados. |
 
@@ -255,8 +286,8 @@ La biblioteca devuelve tres listas **planas** de números compartidas por todo e
 #### Cómo probarlo
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader src/core/ResourceManager.cpp \
-    src/core/LectorOBJ.cpp tests/main_test_obj.cpp -o build/test_obj && ./build/test_obj
+g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader src/infraestructura/ResourceManager.cpp \
+    src/infraestructura/LectorOBJ.cpp tests/main_test_obj.cpp -o build/test_obj && ./build/test_obj
 make clean && make && ./bin/ogl-app
 ```
 
@@ -268,7 +299,7 @@ El test tiene que terminar con `TODO OK`. Al arrancar, el programa dice `avion :
 
 | Archivo | Qué cambió |
 |---|---|
-| `src/core/Aircraft.h/.cpp` | `init(modelo, largo)` recibe el S-211 **ya leído**: sube una malla por pieza (11 con el `.ac`; desde la migración, 5: una por material), le pone a cada una el material del archivo (decisión 19) y arma **una** matriz local y el punto de referencia (decisión 17). Se borró el armado de primitivas (decisión 10). `update()` (la pose) y `collect()` no cambiaron. `AparienciaAvion` queda con `Original` y `PruebaUV` (decisión 18; la Parte 4 sumó camuflaje y chapa). |
+| `src/sistemas/escena/Aircraft.h/.cpp` | `init(modelo, largo)` recibe el S-211 **ya leído**: sube una malla por pieza (11 con el `.ac`; desde la migración, 5: una por material), le pone a cada una el material del archivo (decisión 19) y arma **una** matriz local y el punto de referencia (decisión 17). Se borró el armado de primitivas (decisión 10). `update()` (la pose) y `collect()` no cambiaron. `AparienciaAvion` queda con `Original` y `PruebaUV` (decisión 18; la Parte 4 sumó camuflaje y chapa). |
 | `src/main.cpp` | Carga el modelo (`resources.load_model_ac("s211", "models/s211/s211-v3.ac")`; desde la migración, `load_model_obj("s211", "models/s211/s211-v3.obj")`) y llama a `avion.init(modelo, kLargoS211 / kMetrosPorUnidad)`, con `kLargoS211 = 9,31` m (decisión 5). Al arrancar informa: 11 piezas, 5 materiales, 5888 triángulos, 0,931 u. La tecla `T` avisa que las apariencias llegan en la Parte 4. |
 
 #### Del archivo al avión: una matriz local
@@ -360,3 +391,58 @@ Primero se armaron **seis juegos** y se compararon con capturas (abajo); despué
 - **La chapa** da un metal con variaciones suaves; de lejos los remaches casi no se ven.
 - **Mate y metal se parecen mucho de lejos.** El metal se distingue por el brillo, que aparece del lado del sol (en el lomo y la cabina). Además, el gris del vidrio queda cerca del gris de los dos, así que la cabina resalta menos que en el original.
 - Compila sin avisos y los seis tests pasan.
+
+---
+
+## T9 — La arquitectura de la filmina, completa
+
+Las decisiones están arriba (29 a 38). Lo que faltaba, caja por caja, está en `Arquitectura-Proyecto.md` ("Revisión del 24-dic"). Las partes van en el orden de la decisión 38; cada una deja el programa **igual**.
+
+### Parte 1 — Las carpetas por capa (24-dic)
+
+**Qué se hizo:** los 36 archivos de `src/core/` se movieron con `git mv` a cuatro carpetas, una por capa de la filmina (decisión 29). **No cambió el código:** solo los `#include` (ahora llevan la carpeta), el `Makefile` y las rutas en comentarios y documentos.
+
+```
+src/
+├── main.cpp            capa de aplicación (decisión 37)
+├── sistemas/           CameraSystem, InputHandler
+│   └── escena/         Aircraft, Terrain, Skybox, DiaNoche, Curvatura
+├── infraestructura/    ResourceManager, LectorOBJ, Shader, Mesh, Texture, Primitives
+└── datos/              FlightData, CameraData, CameraCommand, Iluminacion, Material,
+                        RenderItem, MeshData, ShaderSource, ModeloOBJ
+```
+
+| Qué | Qué cambió |
+|---|---|
+| Los 36 fuentes | De `src/core/` a su carpeta, con `git mv` (git los ve como renombres y conserva su historia). |
+| Los `#include` (67, en 34 archivos) | `"core/Mesh.h"` → `"infraestructura/Mesh.h"`, `"core/Terrain.h"` → `"sistemas/escena/Terrain.h"`, etc. Los comentarios de al lado quedaron en su columna de antes. |
+| `Makefile` | `LIB_DIRS` con las cuatro carpetas, como sugiere la guía del P02 ("sólo hay que agregar el subdirectorio de los módulos a la variable LIB_DIRS"). Los `.o` siguen todos en `build/`: dos fuentes no pueden llamarse igual. |
+| Comentarios | Los comandos de compilación al principio de cada test (el de `test_rm`, además, estaba incompleto desde el S-211: le faltaban `LectorOBJ.cpp` y `-I./third_party/tinyobjloader`), `CameraSystem.h` y `curvatura.glsl`. |
+| Documentos | `README.md` (el árbol, los comandos de los tests y un aviso sobre las rutas viejas), `docs-ia/` (los comandos y la tabla de módulos con su carpeta) y este archivo (en T4, las rutas de hoy). Los apuntes de los prácticos (P01 a P09) quedan con las rutas de entonces. |
+
+**Los `#include` muestran las capas.** Como cada uno lleva su carpeta, la regla de la filmina se puede revisar con `grep`:
+
+- **Ningún sistema incluye a otro sistema**, y ni los datos ni la infraestructura incluyen un sistema. ✔
+- Quedan cuatro lugares donde algo de abajo incluye más de lo que debería; los arreglan las partes siguientes:
+  - `datos/Iluminacion.h` → `infraestructura/Shader.h`: el envío de los uniforms pasa al `Renderer` (Parte 2);
+  - `datos/RenderItem.h` → `infraestructura/Mesh.h` y `Texture.h`: solo guarda punteros, alcanza con declarar las clases (Parte 4);
+  - `datos/FlightData.h` → `dlfdm/defines.h`: `to_world` pasa a la clase `FDM` (Parte 4);
+  - `infraestructura/Texture.cpp` → `ResourceManager.h`, solo por `ImageData`: va a su propio encabezado (Parte 4).
+
+#### Verificación
+
+- Compila sin avisos (`make clean && make`), con los mismos 23 objetos.
+- **Los 23 objetos (`build/*.o`) son idénticos byte a byte a los de antes de la mudanza:** el código de máquina de cada módulo no cambió.
+- El ejecutable sí cambia de bytes, pero solo porque el enlazador recibe los objetos en otro orden (ahora van por carpeta): **enlazando los objetos nuevos en el orden viejo sale idéntico byte a byte** al de antes. Es la prueba de que la mudanza no cambió nada del programa (no hacen falta capturas).
+- Los seis tests pasan con las rutas nuevas.
+
+#### Cómo probarlo
+
+```bash
+make clean && make && ./bin/ogl-app   # se ve y anda igual que antes
+git status                            # los 36 renombres: "renamed: src/core/X -> src/.../X"
+```
+
+Los comandos de los tests (con las rutas nuevas) están en `README.md` y en `docs-ia/Verificacion-visual.md`.
+
+**Para commitear:** los renombres ya están en el índice (*staged*: los hizo `git mv`); los cambios de los `#include` y lo demás, no. Con `git add -A` (o `git commit -a`) entra todo junto.

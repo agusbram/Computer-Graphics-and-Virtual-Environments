@@ -31,7 +31,7 @@
 //      en el MISMO punto del mapa de estrellas (no se mueve respecto de ellas).
 //
 // Compilar y correr (desde la raíz del proyecto; es UNA sola línea):
-//   g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
+//   g++ -std=c++17 -Wall -Wextra -I./src src/sistemas/escena/DiaNoche.cpp tests/main_test_dia_noche.cpp -o build/test_dia_noche && ./build/test_dia_noche
 // -----------------------------------------------------------------------------
 
 #include <cmath>       // std::fabs: diferencias con tolerancia
@@ -40,7 +40,7 @@
 
 #include <glm/glm.hpp> // glm::vec3, length, dot, normalize, radians, lessThanEqual, all
 
-#include "core/DiaNoche.h"   // DiaNoche, LuzDirecta, masa_de_aire, transmitancia_aire, encendido_sol,
+#include "sistemas/escena/DiaNoche.h"  // DiaNoche, LuzDirecta, masa_de_aire, transmitancia_aire, encendido_sol,
                              // hora_texto, brillo_cielo, encendido_luna, peso_crepusculo,
                              // peso_estrellas
 

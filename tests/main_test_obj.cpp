@@ -19,7 +19,7 @@
 // TinyOBJLoader directo, sin este lector).
 //
 // Compilar y correr (desde la raíz del proyecto; es UNA sola línea):
-//   g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader src/core/ResourceManager.cpp src/core/LectorOBJ.cpp tests/main_test_obj.cpp -o build/test_obj && ./build/test_obj
+//   g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader src/infraestructura/ResourceManager.cpp src/infraestructura/LectorOBJ.cpp tests/main_test_obj.cpp -o build/test_obj && ./build/test_obj
 // -----------------------------------------------------------------------------
 
 #include <cmath>       // std::fabs
@@ -31,8 +31,8 @@
 
 #include <glm/glm.hpp> // glm::vec3, cross, dot, length, normalize
 
-#include "core/LectorOBJ.h"        // leer_obj_de_texto, leer_obj
-#include "core/ResourceManager.h"  // load_model_obj / get_model_obj (el S-211 real)
+#include "infraestructura/LectorOBJ.h"        // leer_obj_de_texto, leer_obj
+#include "infraestructura/ResourceManager.h"  // load_model_obj / get_model_obj (el S-211 real)
 
 static int fallas = 0;
 

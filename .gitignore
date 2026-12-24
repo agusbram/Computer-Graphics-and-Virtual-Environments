@@ -1,22 +1,26 @@
-Clase*
-02*
-03*
-04*
-05*
-06*
-07*
-08*
-Modo*
-CGyAV*
-Notas*
-4-11*
-2026*
-compilados*
-continuacion*
-how*
-P07*
-ses*
-Terr*
-Practico 8
-Practico 9
-Unidad 11 
+# Cada patrón empieza con "/" para que valga SOLO en la raíz.
+# Sin la barra valía en cualquier carpeta: "02*" a "08*" dejaban afuera las
+# capturas 02 a 08 de docs-p08/img/, docs-p09/img/ y docs-final/img/, y "Terr*"
+# coincidía con src/core/Terrain.* (arreglado el 24-dic-2026).
+/Clase*
+/02*
+/03*
+/04*
+/05*
+/06*
+/07*
+/08*
+/Modo*
+/CGyAV*
+/Notas*
+/4-11*
+/2026*
+/compilados*
+/continuacion*
+/how*
+/P07*
+/ses*
+/Terr*
+/Practico 8
+/Practico 9
+/Unidad 11

@@ -4,7 +4,7 @@
 // curvatura.glsl — la CURVATURA DE LA TIERRA: código GLSL COMÚN
 //                  (Práctico 09, opcional 3; decisiones 42 a 47)
 //
-// Son las MISMAS cuentas de src/core/Curvatura.cpp, probadas sin ventana en
+// Son las MISMAS cuentas de src/sistemas/escena/Curvatura.cpp, probadas sin ventana en
 // tests/main_test_curvatura.cpp, escritas en GLSL: un shader no puede llamar a
 // C++. Si se cambia una fórmula allá, hay que cambiarla acá (y al revés).
 //

@@ -1,8 +1,10 @@
 // -----------------------------------------------------------------------------
 // test del ResourceManager — C++ puro, sin OpenGL.
 // Compilar (desde la raiz del proyecto). Desde el Práctico 08 el módulo usa
-// stb_image, por eso hace falta también -I./third_party/stb:
-//   g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb src/core/ResourceManager.cpp tests/main_test_rm.cpp -o build/test_rm
+// stb_image, por eso hace falta también -I./third_party/stb; desde el proyecto
+// final carga modelos con LectorOBJ (TinyOBJLoader), por eso van también
+// LectorOBJ.cpp y -I./third_party/tinyobjloader (es UNA sola línea):
+//   g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader src/infraestructura/ResourceManager.cpp src/infraestructura/LectorOBJ.cpp tests/main_test_rm.cpp -o build/test_rm && ./build/test_rm
 // -----------------------------------------------------------------------------
 
 #include <cstdlib>                 // EXIT_SUCCESS y EXIT_FAILURE: el resultado del programa de prueba
@@ -10,7 +12,7 @@
 #include <stdexcept>               // std::runtime_error: se verifica que los errores se lancen
 #include <string>                  // std::string: claves, rutas y contenidos que se comparan
 
-#include "core/ResourceManager.h"  // la clase que se prueba
+#include "infraestructura/ResourceManager.h"  // la clase que se prueba
 
 namespace {
 

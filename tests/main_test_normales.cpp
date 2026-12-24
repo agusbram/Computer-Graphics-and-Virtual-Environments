@@ -31,7 +31,7 @@
 //
 // Compilar y correr (desde la raíz del proyecto; es UNA sola línea):
 //   g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/FastNoiseLite
-//       src/core/Primitives.cpp tests/main_test_normales.cpp -o build/test_normales && ./build/test_normales
+//       src/infraestructura/Primitives.cpp tests/main_test_normales.cpp -o build/test_normales && ./build/test_normales
 // (Sin la barra invertida de continuación: dentro de un comentario // el
 // compilador la toma como "el comentario sigue en la línea de abajo" y avisa.)
 // -----------------------------------------------------------------------------
@@ -44,8 +44,8 @@
 #include <glm/glm.hpp> // glm::vec3, mat3, normalize, length, dot, inverse, transpose, degrees
 #include <glm/gtc/matrix_transform.hpp>   // glm::translate, rotate, scale: la matriz local de la nariz
 
-#include "core/Primitives.h" // primitives::cone (P09, Parte 3: pruebas 3 y 4)
-#include "core/Terrain.h"    // generar_malla_terreno (función libre, plantilla: no hace falta Terrain.cpp)
+#include "infraestructura/Primitives.h"  // primitives::cone (P09, Parte 3: pruebas 3 y 4)
+#include "sistemas/escena/Terrain.h"     // generar_malla_terreno (función libre, plantilla: no hace falta Terrain.cpp)
 
 static int fallas = 0;
 

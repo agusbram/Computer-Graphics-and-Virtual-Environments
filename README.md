@@ -192,32 +192,34 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 │   └── models/             # proyecto final: s211/s211-v3.obj + .mtl (el S-211 de la cátedra) + LICENCIAS.md
 ├── libs/
 │   └── dlfdm/              # librería de dinámica de vuelo (FDM, Práctico 06)
-├── src/
-│   ├── main.cpp            # app: game loop (paso fijo) + FDM + terreno + cielo + cámara
-│   └── core/
-│       ├── MeshData.h          # tupla Vertex {position, normal, tex_coords, altura_gruesa, normal_gruesa} (glm)
-│       ├── Mesh.h/.cpp         # dueño del VAO/VBO/EBO (DSA 4.5, 5 atributos; re-subida de vértices e índices)
-│       ├── Shader.h/.cpp       # dueño del programa linkeado + uniforms (DSA); P09: varios archivos por etapa
-│       ├── ShaderSource.h      # fuente de un programa: lista de archivos por etapa (P09)
-│       ├── Iluminacion.h/.cpp  # sol + niebla de la escena: un solo lugar en la CPU (P09)
-│       ├── DiaNoche.h/.cpp     # reloj del día: el sol gira, se calienta y se apaga; la noche, la luna, el crepúsculo y las estrellas (P09, opcional)
-│       ├── Curvatura.h/.cpp    # curvatura de la Tierra: caída, horizonte, rayo contra la esfera, sin perder precisión (P09, opcional 3)
-│       ├── Primitives.h/.cpp   # cube(), cylinder(), cone() (ápice por gajo, P09) y sphere() (opcional)
-│       ├── Aircraft.h/.cpp     # el avión: el S-211 en la escena (mallas, matriz local, punto de referencia, pose, materiales)
-│       ├── Material.h          # {kd, ks, ns}: coeficientes de Phong de una pieza (P09)
-│       ├── RenderItem.h        # item de dibujo {mesh, model, material, morph, textura, escala_uv} (P04; LOD P07; textura P08; material P09)
-│       ├── Texture.h/.cpp      # dueño único de una textura (2D / cubemap / 1D, DSA, mipmaps) (P08)
-│       ├── Skybox.h/.cpp       # fondo: cubo + cubemap + degradé + suelo continuado (P08)
+├── src/                    # carpetas POR CAPA, las de la filmina de arquitectura (proyecto final, decisión 29)
+│   ├── main.cpp            # capa de APLICACIÓN (decisión 37): ventana, game loop (paso fijo), orquesta (todavía dibuja: T9)
+│   ├── sistemas/           # capa de SISTEMAS: ninguno incluye a otro
+│   │   ├── CameraSystem.h/.cpp # cámara orbital: lookAt + perspective (P05)
+│   │   ├── InputHandler.h/.cpp # mouse + teclado -> cámara y comandos del FDM (P05/P06)
+│   │   └── escena/             # la Scene de la filmina (terreno, cielo, modelo) y sus partes
+│   │       ├── Aircraft.h/.cpp     # el avión: el S-211 en la escena (mallas, matriz local, punto de referencia, pose, materiales)
+│   │       ├── Terrain.h/.cpp      # terreno procedural + LOD por geometry clipmaps (P07)
+│   │       ├── Skybox.h/.cpp       # fondo: cubo + cubemap + degradé + suelo continuado (P08)
+│   │       ├── DiaNoche.h/.cpp     # reloj del día: el sol gira, se calienta y se apaga; la noche, la luna, el crepúsculo y las estrellas (P09, opcional)
+│   │       └── Curvatura.h/.cpp    # curvatura de la Tierra: caída, horizonte, rayo contra la esfera, sin perder precisión (P09, opcional 3)
+│   ├── infraestructura/    # recursos y piezas de bajo nivel que usan los sistemas
+│   │   ├── ResourceManager.h/.cpp # cache de recursos (C++ puro, sin OpenGL): shaders, imágenes (P08) y modelos OBJ (final)
+│   │   ├── LectorOBJ.h/.cpp    # lee un .obj + .mtl con TinyOBJLoader y duplica las caras opacas (final)
+│   │   ├── Shader.h/.cpp       # dueño del programa linkeado + uniforms (DSA); P09: varios archivos por etapa
+│   │   ├── Mesh.h/.cpp         # dueño del VAO/VBO/EBO (DSA 4.5, 5 atributos; re-subida de vértices e índices)
+│   │   ├── Texture.h/.cpp      # dueño único de una textura (2D / cubemap / 1D, DSA, mipmaps) (P08)
+│   │   └── Primitives.h/.cpp   # cube(), cylinder(), cone() (ápice por gajo, P09) y sphere() (opcional)
+│   └── datos/              # estructuras compartidas: solo datos
+│       ├── FlightData.h        # datos de vuelo compartidos + to_world() (P06; to_world sale en T9)
 │       ├── CameraData.h        # par de matrices {view, projection} (Práctico 05)
 │       ├── CameraCommand.h     # deltas de órbita {yaw, pitch, distancia}
-│       ├── CameraSystem.h/.cpp # cámara orbital: lookAt + perspective
-│       ├── FlightData.h        # datos de vuelo compartidos + to_world() (P06)
-│       ├── InputHandler.h/.cpp # mouse + teclado -> cámara y comandos del FDM
-│       ├── Terrain.h/.cpp      # terreno procedural + LOD por geometry clipmaps (P07)
-│       ├── ResourceManager.h   # cache de recursos (C++ puro, sin OpenGL): shaders, imágenes (P08) y modelos OBJ (final)
-│       ├── ResourceManager.cpp
-│       ├── ModeloOBJ.h         # un modelo OBJ leído: materiales del .mtl + una pieza (MeshData) por material (final)
-│       └── LectorOBJ.h/.cpp    # lee un .obj + .mtl con TinyOBJLoader y duplica las caras opacas (final)
+│       ├── Iluminacion.h/.cpp  # sol + niebla de la escena: un solo lugar en la CPU (P09; el envío de uniforms pasa al Renderer en T9)
+│       ├── Material.h          # {kd, ks, ns}: coeficientes de Phong de una pieza (P09)
+│       ├── RenderItem.h        # item de dibujo {mesh, model, material, morph, textura, escala_uv} (P04; LOD P07; textura P08; material P09)
+│       ├── MeshData.h          # tupla Vertex {position, normal, tex_coords, altura_gruesa, normal_gruesa} (glm)
+│       ├── ShaderSource.h      # fuente de un programa: lista de archivos por etapa (P09)
+│       └── ModeloOBJ.h         # un modelo OBJ leído: materiales del .mtl + una pieza (MeshData) por material (final)
 ├── tests/
 │   ├── main_test_rm.cpp        # test standalone del ResourceManager
 │   ├── main_test_primitives.cpp# verificación de winding por producto vectorial
@@ -253,10 +255,16 @@ make            # compila en build/ y genera bin/ogl-app (incluye dlfdm y FastNo
 ├── Practico09-Decisiones.md       # apuntes del P09: decisiones tomadas (1-15) + cada parte hecha
 ├── Practico09-Consultas.md        # FAQ del P09
 ├── docs-p09/img/                  # capturas del P09
-├── ProyectoFinal-Decisiones.md     # apuntes del proyecto final: decisiones (1-28) + cada parte hecha
+├── ProyectoFinal-Decisiones.md     # apuntes del proyecto final: decisiones (1-38) + cada parte hecha
 ├── docs-final/img/                # capturas del proyecto final
-└── Arquitectura-Proyecto.md       # arquitectura en capas (destino del proyecto, para más adelante)
+└── Arquitectura-Proyecto.md       # arquitectura en capas (la filmina del 11-sep): qué cumple, qué falta y el plan de T9
 ```
+
+> **Rutas viejas en los apuntes.** Hasta el 24-dic todos los fuentes estaban en
+> `src/core/`. Desde entonces están en carpetas por capa (proyecto final,
+> decisión 29: `sistemas/`, `sistemas/escena/`, `infraestructura/` y `datos/`).
+> Los apuntes de los prácticos (P01 a P09) citan las rutas de entonces: por
+> ejemplo, `src/core/Terrain.cpp` hoy es `src/sistemas/escena/Terrain.cpp`.
 
 ## Test del ResourceManager
 
@@ -267,7 +275,7 @@ de stb_image, y desde el proyecto final, el lector OBJ y TinyOBJLoader
 
 ```bash
 g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader \
-    src/core/ResourceManager.cpp src/core/LectorOBJ.cpp tests/main_test_rm.cpp -o build/test_rm && ./build/test_rm
+    src/infraestructura/ResourceManager.cpp src/infraestructura/LectorOBJ.cpp tests/main_test_rm.cpp -o build/test_rm && ./build/test_rm
 ```
 
 Demuestra: carga desde disco, caché (segundo pedido no relee), aviso ante clave
@@ -337,7 +345,7 @@ producto vectorial `(B−A)×(C−A)` de cada triángulo debe apuntar al mismo l
 que la normal de sus vértices.
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -I./src src/core/Primitives.cpp \
+g++ -std=c++17 -Wall -Wextra -I./src src/infraestructura/Primitives.cpp \
     tests/main_test_primitives.cpp -o build/test_primitives && ./build/test_primitives
 ```
 
@@ -356,7 +364,7 @@ Verificación por cálculo de las normales (sin OpenGL):
 
 ```bash
 g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/FastNoiseLite \
-    src/core/Primitives.cpp tests/main_test_normales.cpp -o build/test_normales && ./build/test_normales
+    src/infraestructura/Primitives.cpp tests/main_test_normales.cpp -o build/test_normales && ./build/test_normales
 ```
 
 `tests/main_test_dia_noche.cpp` (Práctico 09, opcional día/noche) verifica el
@@ -374,7 +382,7 @@ sin saltos; y el giro al revés del cielo: el sol cae siempre en el mismo punto
 del mapa de estrellas). 61 verificaciones.
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -I./src src/core/DiaNoche.cpp tests/main_test_dia_noche.cpp \
+g++ -std=c++17 -Wall -Wextra -I./src src/sistemas/escena/DiaNoche.cpp tests/main_test_dia_noche.cpp \
     -o build/test_dia_noche && ./build/test_dia_noche
 ```
 
@@ -391,7 +399,7 @@ y, volando a 5 m del suelo, la distancia al suelo, 1,6 a 2,9 %. 30
 verificaciones.
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -I./src src/core/Curvatura.cpp tests/main_test_curvatura.cpp \
+g++ -std=c++17 -Wall -Wextra -I./src src/sistemas/escena/Curvatura.cpp tests/main_test_curvatura.cpp \
     -o build/test_curvatura && ./build/test_curvatura
 ```
 
@@ -410,7 +418,7 @@ su copia). 27 verificaciones.
 
 ```bash
 g++ -std=c++17 -Wall -Wextra -I./src -I./third_party/stb -I./third_party/tinyobjloader \
-    src/core/ResourceManager.cpp src/core/LectorOBJ.cpp tests/main_test_obj.cpp -o build/test_obj && ./build/test_obj
+    src/infraestructura/ResourceManager.cpp src/infraestructura/LectorOBJ.cpp tests/main_test_obj.cpp -o build/test_obj && ./build/test_obj
 ```
 
 ## Armado de la aeronave (Práctico 04)

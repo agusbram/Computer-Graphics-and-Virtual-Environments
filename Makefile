@@ -31,10 +31,25 @@ INC_DIRS = \
 # Ej.
 #LIB_DIRS = \
 #    ./src/input
+#
+# Proyecto final (decisión 29): los fuentes van en CARPETAS POR CAPA, las de la
+# filmina de arquitectura del 11-sep. main.cpp (la capa de aplicación, decisión
+# 37) queda en ./src (SRC_DIR). Cada carpeta compila todos sus .cpp; los .o van
+# todos juntos a build/, así que dos fuentes no pueden llamarse igual.
+#   sistemas/         los sistemas (CameraSystem, InputHandler; después el
+#                     Renderer, el FDM, el HUD, la lógica del circuito)
+#   sistemas/escena/  la Scene y sus partes (terreno, cielo, avión, día/noche,
+#                     curvatura)
+#   infraestructura/  ResourceManager, LectorOBJ, Shader, Mesh, Texture,
+#                     Primitives
+#   datos/            las estructuras compartidas (solo datos)
 LIB_DIRS = \
     $(GLAD_LIB_DIRS) \
     $(DLFDM_LIB_DIRS) \
-    ./src/core
+    ./src/sistemas \
+    ./src/sistemas/escena \
+    ./src/infraestructura \
+    ./src/datos
 
 # ------------------------------------------------------------------------------
 # Dir del main de la aplicación y nombre del archivo de código fuente

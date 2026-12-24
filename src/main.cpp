@@ -190,18 +190,18 @@
 #include <dlfdm/fdmsolver.h>                   // dlfdm::FDMSolver: integra el movimiento del avión
 #include <dlfdm/models/aircraft/jettrainer.h>  // dlfdm::jettrainer: los datos del avión (jet de entrenamiento)
 
-#include "core/Aircraft.h"                     // Aircraft: el avión (el modelo del S-211 en la escena)
-#include "core/CameraSystem.h"                 // CameraSystem: la cámara que sigue al avión
-#include "core/Curvatura.h"                    // ModoCurvatura, radio_tierra, el horizonte (P09, opcional 3)
-#include "core/DiaNoche.h"                     // DiaNoche: el reloj del día y el sol que gira (P09, opcional)
-#include "core/FlightData.h"                   // FlightData y to_world: pasar el estado del FDM a la escena
-#include "core/Iluminacion.h"                  // Iluminacion: sol y niebla de la escena, un solo lugar (P09)
-#include "core/InputHandler.h"                 // InputHandler: teclado (mandos) y mouse (cámara)
-#include "core/ResourceManager.h"              // ResourceManager: carga shaders e imágenes desde assets/
-#include "core/Shader.h"                       // Shader: los programas "terreno" y "aeronave"
-#include "core/Skybox.h"                       // Skybox: el fondo (cielo + suelo continuado)
-#include "core/Terrain.h"                      // Terrain: el terreno con LOD (geometry clipmaps)
-#include "core/Texture.h"                      // Texture: pasto, imagen de prueba, chapa y camuflaje
+#include "sistemas/escena/Aircraft.h"          // Aircraft: el avión (el modelo del S-211 en la escena)
+#include "sistemas/CameraSystem.h"             // CameraSystem: la cámara que sigue al avión
+#include "sistemas/escena/Curvatura.h"         // ModoCurvatura, radio_tierra, el horizonte (P09, opcional 3)
+#include "sistemas/escena/DiaNoche.h"          // DiaNoche: el reloj del día y el sol que gira (P09, opcional)
+#include "datos/FlightData.h"                  // FlightData y to_world: pasar el estado del FDM a la escena
+#include "datos/Iluminacion.h"                 // Iluminacion: sol y niebla de la escena, un solo lugar (P09)
+#include "sistemas/InputHandler.h"             // InputHandler: teclado (mandos) y mouse (cámara)
+#include "infraestructura/ResourceManager.h"   // ResourceManager: carga shaders e imágenes desde assets/
+#include "infraestructura/Shader.h"            // Shader: los programas "terreno" y "aeronave"
+#include "sistemas/escena/Skybox.h"            // Skybox: el fondo (cielo + suelo continuado)
+#include "sistemas/escena/Terrain.h"           // Terrain: el terreno con LOD (geometry clipmaps)
+#include "infraestructura/Texture.h"           // Texture: pasto, imagen de prueba, chapa y camuflaje
 
 // Datos básicos de la ventana
 static const char* kWindowTitle     = "Práctico 09 - Iluminación y niebla"; // Título
@@ -900,8 +900,6 @@ int main()
                 resources.unload_image(std::string("cielo_") + kCaras[i]);
             }
 
-            std::cout << "aeronave : " << "escena compuesta por primitivas"
-                      << std::endl;
             std::cout << "FDM      : jet trainer (Roskam 'C'), trim a 5000 m / "
                       << "150 m/s; dt = " << kFdmDt << " s" << std::endl;
             std::cout << "teclas   : flechas=cabeceo/alerones, Q/E=timon, "
